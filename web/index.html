@@ -110,25 +110,60 @@
           paint: { "circle-color": "#dc2626", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
         });
 
+        let activePopup = null;
+        const showPopup = (lngLat, contentEl) => {
+          if (activePopup) activePopup.remove();
+          activePopup = new maplibregl.Popup()
+            .setLngLat(lngLat)
+            .setDOMContent(contentEl)
+            .addTo(map);
+        };
+
         for (const layerId of ["schools", "clinics", "pistas", "roads"]) {
-          map.on("click", layerId, (e) => {
-            const props = e.features?.[0]?.properties || {};
-            const container = document.createElement("div");
-            const strong = document.createElement("strong");
-            strong.textContent = props.name || "(Unnamed)";
-            container.appendChild(strong);
-            container.appendChild(document.createElement("br"));
-            container.appendChild(document.createTextNode(`Category: ${props.category ?? "unknown"}`));
-            container.appendChild(document.createElement("br"));
-            container.appendChild(document.createTextNode(`OSM ID: ${props.osm_id ?? "n/a"}`));
-            new maplibregl.Popup()
-              .setLngLat(e.lngLat)
-              .setDOMContent(container)
-              .addTo(map);
-          });
           map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
           map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
         }
+
+        map.on("click", (e) => {
+          const priorityLayers = ["recommended", "underserved", "clinics", "schools", "pistas", "roads"]
+            .filter((id) => map.getLayer(id));
+          const hits = map.queryRenderedFeatures(e.point, { layers: priorityLayers });
+          if (!hits.length) return;
+          const top = hits[0];
+          const layerId = top.layer.id;
+          const props = top.properties || {};
+          const container = document.createElement("div");
+          const strong = document.createElement("strong");
+          const addLine = (text) => {
+            container.appendChild(document.createElement("br"));
+            container.appendChild(document.createTextNode(text));
+          };
+
+          if (layerId === "recommended" || layerId === "underserved") {
+            strong.textContent = props.name || props.candidate_id || "(Site)";
+            container.appendChild(strong);
+            addLine(layerId === "recommended" ? "Recommended buildable site" : "Underserved douar");
+            if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
+              addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
+            }
+            if (props.slope_deg !== undefined && props.slope_deg !== null) {
+              const slope = Number(props.slope_deg);
+              addLine(`Terrain slope: ${slope.toFixed(1)}° (${slope <= 15 ? "buildable" : "too steep"})`);
+            }
+            if (props.elevation_m !== undefined && props.elevation_m !== null) {
+              addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
+            }
+            if (props.covered_population !== undefined && props.covered_population !== null) {
+              addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
+            }
+          } else {
+            strong.textContent = props.name || "(Unnamed)";
+            container.appendChild(strong);
+            addLine(`Category: ${props.category ?? "unknown"}`);
+            addLine(`OSM ID: ${props.osm_id ?? "n/a"}`);
+          }
+          showPopup(e.lngLat, container);
+        });
 
         document.querySelectorAll("input[data-layer]").forEach((cb) => {
           cb.addEventListener("change", () => {
@@ -168,36 +203,6 @@
               paint: { "circle-color": "#16a34a", "circle-radius": 8, "circle-stroke-width": 2, "circle-stroke-color": "#fff" }
             });
             for (const layerId of ["underserved", "recommended"]) {
-              map.on("click", layerId, (e) => {
-                const props = e.features?.[0]?.properties || {};
-                const container = document.createElement("div");
-                const strong = document.createElement("strong");
-                strong.textContent = props.name || props.candidate_id || "(Site)";
-                container.appendChild(strong);
-                const addLine = (text) => {
-                  container.appendChild(document.createElement("br"));
-                  container.appendChild(document.createTextNode(text));
-                };
-                const label = props.category === "recommended_site"
-                  ? "Recommended buildable site"
-                  : "Underserved douar";
-                addLine(label);
-                if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
-                  addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
-                }
-                if (props.slope_deg !== undefined && props.slope_deg !== null) {
-                  const slope = Number(props.slope_deg);
-                  const verdict = slope <= 15 ? "buildable" : "too steep";
-                  addLine(`Terrain slope: ${slope.toFixed(1)}° (${verdict})`);
-                }
-                if (props.elevation_m !== undefined && props.elevation_m !== null) {
-                  addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
-                }
-                if (props.covered_population !== undefined && props.covered_population !== null) {
-                  addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
-                }
-                new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(container).addTo(map);
-              });
               map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
               map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
             }
