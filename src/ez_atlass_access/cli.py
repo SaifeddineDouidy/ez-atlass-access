@@ -14,6 +14,10 @@ from ez_atlass_access.osm import (
     fetch_osm_geojson,
 )
 from ez_atlass_access.settlements import fetch_settlements_geojson
+from ez_atlass_access.terrain import (
+    default_elevation_transport,
+    enrich_settlements_with_slope,
+)
 
 REGIONS: dict[str, RegionConfig] = {
     "al-haouz": AL_HAOUZ,
@@ -100,12 +104,37 @@ def _build_parser() -> argparse.ArgumentParser:
         default=Path("web/data/analysis.geojson"),
         help="Output analysis GeoJSON file path.",
     )
+
+    terrain_parser = subparsers.add_parser(
+        "enrich-terrain",
+        help="Sample 30m DEM elevation and slope_deg for each settlement point.",
+    )
+    terrain_parser.add_argument(
+        "--in",
+        dest="input_path",
+        type=Path,
+        default=Path("web/data/settlements.geojson"),
+        help="Input settlements GeoJSON file path.",
+    )
+    terrain_parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("web/data/settlements.geojson"),
+        help="Output enriched settlements GeoJSON file path.",
+    )
+    terrain_parser.add_argument(
+        "--step-m",
+        type=float,
+        default=30.0,
+        help="Stencil step distance in meters (default: 30m Copernicus DEM).",
+    )
     return parser
 
 
 def main(
     argv: Sequence[str] | None = None,
     transport: Callable[[str], dict[str, Any]] = default_overpass_transport,
+    elevation_transport: Callable[[list[tuple[float, float]]], list[float]] = default_elevation_transport,
 ) -> int:
     args = _build_parser().parse_args(argv)
     if args.command == "fetch":
@@ -131,6 +160,16 @@ def main(
             coverage_radius_km=args.coverage_radius_km,
         )
         written = _write_geojson(args.out, result)
+        print(f"Wrote {written}")
+        return 0
+    if args.command == "enrich-terrain":
+        settlements_geojson = json.loads(args.input_path.read_text(encoding="utf-8"))
+        enriched = enrich_settlements_with_slope(
+            settlements_geojson,
+            elevation_transport=elevation_transport,
+            step_m=args.step_m,
+        )
+        written = _write_geojson(args.out, enriched)
         print(f"Wrote {written}")
         return 0
     return 1
