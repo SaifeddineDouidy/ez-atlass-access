@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -131,16 +132,29 @@ def normalize_osm_elements(raw_payload: dict[str, Any]) -> dict[str, Any]:
     return {"type": "FeatureCollection", "features": features}
 
 
+OVERPASS_FALLBACK_URLS = (
+    OVERPASS_API_URL,
+    "https://overpass.kumi.systems/api/interpreter",
+)
+
+
 def default_overpass_transport(query: str, timeout: int = 60) -> dict[str, Any]:
-    """Send an Overpass QL query to the public Overpass API and return parsed JSON."""
+    """Send an Overpass QL query to public Overpass mirrors and return parsed JSON."""
     data = urlencode({"data": query}).encode("utf-8")
-    request = Request(
-        OVERPASS_API_URL,
-        data=data,
-        headers={"User-Agent": "ez-atlass-access/0.1.0"},
-    )
-    with urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    last_exc: Exception | None = None
+    for endpoint in OVERPASS_FALLBACK_URLS:
+        request = Request(
+            endpoint,
+            data=data,
+            headers={"User-Agent": "ez-atlass-access/0.1.0"},
+        )
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except (URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+    assert last_exc is not None
+    raise last_exc
 
 
 def fetch_osm_geojson(
