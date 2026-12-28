@@ -10,30 +10,35 @@
     #map { position: absolute; inset: 0; }
     #panel {
       position: absolute; top: 12px; left: 12px; z-index: 10;
-      background: rgba(255, 255, 255, 0.95); padding: 14px 16px;
-      border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-      max-width: 260px; font-size: 13px;
+      background: rgba(255, 255, 255, 0.96); padding: 14px 16px;
+      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.16);
+      max-width: 280px; font-size: 13px; line-height: 1.4;
     }
-    #panel h1 { margin: 0 0 6px; font-size: 15px; }
-    #panel p { margin: 0 0 10px; color: #555; font-size: 12px; }
+    #panel h1 { margin: 0 0 4px; font-size: 15px; }
+    #panel p { margin: 0 0 10px; color: #475569; font-size: 12px; }
     .layer-toggle { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
-    .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-    #status { margin-top: 10px; font-size: 11px; color: #666; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+    .swatch.round { border-radius: 50%; }
+    #status { margin-top: 10px; font-size: 11px; color: #64748b; }
+    #footer-link { margin-top: 8px; font-size: 11px; }
+    #footer-link a { color: #2563eb; text-decoration: none; font-weight: 500; }
+    #footer-link a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <div id="map"></div>
   <div id="panel">
-    <h1>ez-atlass-access (Al Haouz)</h1>
-    <p>Open-source rural accessibility layers from OpenStreetMap.</p>
-    <label class="layer-toggle"><input type="checkbox" data-layer="schools" checked /><span class="swatch" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" checked /><span class="swatch" style="background:#dc2626"></span>Clinics & Hospitals (<span id="count-clinic">0</span>)</label>
+    <h1>ez-atlass-access — Al Haouz</h1>
+    <p>Open-source rural access map built with free AI &amp; satellite data. Click any pin for walk time, slope &amp; impact.</p>
+    <label class="layer-toggle"><input type="checkbox" data-layer="schools" checked /><span class="swatch round" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" checked /><span class="swatch round" style="background:#dc2626"></span>Clinics &amp; Hospitals (<span id="count-clinic">0</span>)</label>
     <label class="layer-toggle"><input type="checkbox" data-layer="pistas" checked /><span class="swatch" style="background:#d97706"></span>Unpaved Pistas (<span id="count-pista">0</span>)</label>
     <label class="layer-toggle"><input type="checkbox" data-layer="roads" checked /><span class="swatch" style="background:#475569"></span>Paved Roads (<span id="count-road">0</span>)</label>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:8px 0" />
-    <label class="layer-toggle"><input type="checkbox" data-layer="underserved" checked /><span class="swatch" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="recommended" checked /><span class="swatch" style="background:#16a34a"></span>Recommended Sites (<span id="count-recommended_site">0</span>)</label>
-    <div id="status">Loading data/al_haouz.geojson…</div>
+    <label class="layer-toggle"><input type="checkbox" data-layer="underserved" checked /><span class="swatch round" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="recommended" checked /><span class="swatch round" style="background:#16a34a"></span>Recommended Sites (<span id="count-recommended_site">0</span>)</label>
+    <div id="status">Loading Al Haouz layers…</div>
+    <div id="footer-link"><a href="https://github.com/SaifeddineDouidy/ez-atlass-access" target="_blank" rel="noopener">Open-source on GitHub — add your province &rarr;</a></div>
   </div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -169,15 +174,27 @@
                 const strong = document.createElement("strong");
                 strong.textContent = props.name || props.candidate_id || "(Site)";
                 container.appendChild(strong);
-                container.appendChild(document.createElement("br"));
-                container.appendChild(document.createTextNode(`Type: ${props.category ?? "unknown"}`));
-                if (props.travel_minutes !== undefined) {
+                const addLine = (text) => {
                   container.appendChild(document.createElement("br"));
-                  container.appendChild(document.createTextNode(`Walk time: ${props.travel_minutes} min`));
+                  container.appendChild(document.createTextNode(text));
+                };
+                const label = props.category === "recommended_site"
+                  ? "Recommended buildable site"
+                  : "Underserved douar";
+                addLine(label);
+                if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
+                  addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
                 }
-                if (props.covered_population !== undefined) {
-                  container.appendChild(document.createElement("br"));
-                  container.appendChild(document.createTextNode(`Covers: ${props.covered_population} people`));
+                if (props.slope_deg !== undefined && props.slope_deg !== null) {
+                  const slope = Number(props.slope_deg);
+                  const verdict = slope <= 15 ? "buildable" : "too steep";
+                  addLine(`Terrain slope: ${slope.toFixed(1)}° (${verdict})`);
+                }
+                if (props.elevation_m !== undefined && props.elevation_m !== null) {
+                  addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
+                }
+                if (props.covered_population !== undefined && props.covered_population !== null) {
+                  addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
                 }
                 new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(container).addTo(map);
               });
