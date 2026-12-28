@@ -12,15 +12,40 @@
       position: absolute; top: 12px; left: 12px; z-index: 10;
       background: rgba(255, 255, 255, 0.96); padding: 14px 16px;
       border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.16);
-      max-width: 280px; font-size: 13px; line-height: 1.4;
+      max-width: 300px; max-height: calc(100vh - 24px); overflow-y: auto;
+      font-size: 13px; line-height: 1.4;
     }
     #panel h1 { margin: 0 0 4px; font-size: 15px; }
     #panel p { margin: 0 0 10px; color: #475569; font-size: 12px; }
-    .layer-toggle { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+    .stats-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
+    }
+    .stat-card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px;
+    }
+    .stat-val { font-size: 15px; font-weight: 700; color: #0f172a; }
+    .stat-lbl { font-size: 10px; color: #64748b; }
+    .section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: #64748b; margin: 10px 0 6px;
+    }
+    .site-btn {
+      display: flex; justify-content: space-between; align-items: center;
+      width: 100%; text-align: left; background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 7px; padding: 6px 8px; margin: 4px 0; cursor: pointer;
+      font-size: 12px; color: #14532d;
+    }
+    .site-btn:hover { background: #dcfce7; }
+    .site-pop { font-weight: 700; font-size: 11px; color: #15803d; white-space: nowrap; margin-left: 6px; }
+    .layer-toggle { display: flex; align-items: center; gap: 8px; margin: 5px 0; cursor: pointer; }
     .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
     .swatch.round { border-radius: 50%; }
-    #status { margin-top: 10px; font-size: 11px; color: #64748b; }
-    #footer-link { margin-top: 8px; font-size: 11px; }
+    .how-it-works {
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid #e5e7eb;
+      font-size: 11px; color: #475569;
+    }
+    #status { margin-top: 8px; font-size: 11px; color: #64748b; }
+    #footer-link { margin-top: 6px; font-size: 11px; }
     #footer-link a { color: #2563eb; text-decoration: none; font-weight: 500; }
     #footer-link a:hover { text-decoration: underline; }
   </style>
@@ -29,7 +54,18 @@
   <div id="map"></div>
   <div id="panel">
     <h1>ez-atlass-access — Al Haouz</h1>
-    <p>Open-source rural access map built with free AI &amp; satellite data. Click any pin for walk time, slope &amp; impact.</p>
+    <p>Open-source rural access map built with free AI &amp; satellite data. Click any pin or recommended site below.</p>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-val" id="stat-underserved">—</div><div class="stat-lbl">Douars &gt; 45 min walk</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-reach">—</div><div class="stat-lbl">People reached (top 5)</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-pista-pct">—</div><div class="stat-lbl">Unpaved pistas</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-facilities">—</div><div class="stat-lbl">Schools &amp; clinics</div></div>
+    </div>
+    <div id="top-sites-wrap" style="display:none">
+      <div class="section-title">Top Recommended Sites (Click to Fly)</div>
+      <div id="top-sites-list"></div>
+    </div>
+    <div class="section-title">Map Layers</div>
     <label class="layer-toggle"><input type="checkbox" data-layer="schools" checked /><span class="swatch round" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
     <label class="layer-toggle"><input type="checkbox" data-layer="clinics" checked /><span class="swatch round" style="background:#dc2626"></span>Clinics &amp; Hospitals (<span id="count-clinic">0</span>)</label>
     <label class="layer-toggle"><input type="checkbox" data-layer="pistas" checked /><span class="swatch" style="background:#d97706"></span>Unpaved Pistas (<span id="count-pista">0</span>)</label>
@@ -37,6 +73,9 @@
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:8px 0" />
     <label class="layer-toggle"><input type="checkbox" data-layer="underserved" checked /><span class="swatch round" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
     <label class="layer-toggle"><input type="checkbox" data-layer="recommended" checked /><span class="swatch round" style="background:#16a34a"></span>Recommended Sites (<span id="count-recommended_site">0</span>)</label>
+    <div class="how-it-works">
+      <strong>How it works:</strong> OSM + Google Open Buildings AI &rarr; 30m Copernicus DEM slope filter (&le;15&deg;) &rarr; greedy max-coverage site placement.
+    </div>
     <div id="status">Loading Al Haouz layers…</div>
     <div id="footer-link"><a href="https://github.com/SaifeddineDouidy/ez-atlass-access" target="_blank" rel="noopener">Open-source on GitHub — add your province &rarr;</a></div>
   </div>
@@ -78,6 +117,11 @@
         for (const [k, v] of Object.entries(counts)) {
           document.getElementById(`count-${k}`).textContent = v.toLocaleString();
         }
+        const totalRoads = counts.road + counts.pista;
+        if (totalRoads > 0) {
+          document.getElementById("stat-pista-pct").textContent = `${Math.round((counts.pista / totalRoads) * 100)}%`;
+        }
+        document.getElementById("stat-facilities").textContent = (counts.school + counts.clinic).toLocaleString();
 
         map.addSource("al-haouz", { type: "geojson", data });
 
@@ -183,12 +227,61 @@
           if (analysisRes.ok) {
             const analysis = await analysisRes.json();
             const aCounts = { underserved_douar: 0, recommended_site: 0 };
+            const recFeatures = [];
             for (const f of analysis.features || []) {
               const cat = f.properties?.category;
               if (cat in aCounts) aCounts[cat]++;
+              if (cat === "recommended_site") recFeatures.push(f);
             }
             for (const [k, v] of Object.entries(aCounts)) {
               document.getElementById(`count-${k}`).textContent = v.toLocaleString();
+            }
+            document.getElementById("stat-underserved").textContent = aCounts.underserved_douar.toLocaleString();
+            const totalReach = recFeatures.reduce((acc, f) => acc + Number(f.properties?.covered_population || 0), 0);
+            document.getElementById("stat-reach").textContent = `~${totalReach.toLocaleString()}`;
+
+            if (recFeatures.length > 0) {
+              const wrap = document.getElementById("top-sites-wrap");
+              const list = document.getElementById("top-sites-list");
+              wrap.style.display = "block";
+              recFeatures.forEach((f, idx) => {
+                const props = f.properties || {};
+                const coords = f.geometry?.coordinates;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "site-btn";
+                const nameSpan = document.createElement("span");
+                nameSpan.textContent = `${idx + 1}. ${props.name || props.candidate_id || "Site"}`;
+                const popSpan = document.createElement("span");
+                popSpan.className = "site-pop";
+                popSpan.textContent = `~${Number(props.covered_population || 0).toLocaleString()} ppl`;
+                btn.appendChild(nameSpan);
+                btn.appendChild(popSpan);
+                btn.addEventListener("click", () => {
+                  if (Array.isArray(coords) && coords.length >= 2) {
+                    map.flyTo({ center: coords, zoom: 12.5, duration: 900 });
+                    const container = document.createElement("div");
+                    const strong = document.createElement("strong");
+                    strong.textContent = props.name || props.candidate_id || "(Site)";
+                    container.appendChild(strong);
+                    const addLine = (text) => {
+                      container.appendChild(document.createElement("br"));
+                      container.appendChild(document.createTextNode(text));
+                    };
+                    addLine("Recommended buildable site");
+                    if (props.slope_deg !== undefined && props.slope_deg !== null) {
+                      const slope = Number(props.slope_deg);
+                      addLine(`Terrain slope: ${slope.toFixed(1)}° (${slope <= 15 ? "buildable" : "too steep"})`);
+                    }
+                    if (props.elevation_m !== undefined && props.elevation_m !== null) {
+                      addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
+                    }
+                    addLine(`Estimated reach: ~${Number(props.covered_population || 0).toLocaleString()} people`);
+                    showPopup(coords, container);
+                  }
+                });
+                list.appendChild(btn);
+              });
             }
             map.addSource("al-haouz-analysis", { type: "geojson", data: analysis });
             map.addLayer({

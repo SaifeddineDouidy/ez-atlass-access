@@ -161,16 +161,19 @@ def select_optimal_sites(
             break
 
         chosen = underserved_settlements[best_candidate]
-        selected.append(
-            {
-                "candidate_id": chosen.get("id"),
-                "lat": float(chosen["lat"]),
-                "lon": float(chosen["lon"]),
-                "covered_population": best_pop,
-                "suitability_score": round(best_score, 2),
-                "covered_ids": [underserved_settlements[i].get("id") for i in best_covered],
-            }
-        )
+        site: dict[str, Any] = {
+            "candidate_id": chosen.get("id"),
+            "name": chosen.get("name"),
+            "lat": float(chosen["lat"]),
+            "lon": float(chosen["lon"]),
+            "covered_population": best_pop,
+            "suitability_score": round(best_score, 2),
+            "covered_ids": [underserved_settlements[i].get("id") for i in best_covered],
+        }
+        for key in ("slope_deg", "elevation_m", "unmapped_in_osm"):
+            if key in chosen and chosen[key] is not None:
+                site[key] = chosen[key]
+        selected.append(site)
         uncovered_indices.difference_update(best_covered)
         buildable_indices.discard(best_candidate)
 
