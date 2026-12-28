@@ -93,6 +93,10 @@ def default_elevation_transport(
                 else backoff_s * (2**attempt)
             )
             time.sleep(min(raw_delay, max_retry_wait_s))
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt == max_retries:
+                raise
+            time.sleep(min(backoff_s * (2**attempt), max_retry_wait_s))
     assert payload is not None
     elevations = payload.get("elevation")
     if not isinstance(elevations, list) or len(elevations) != len(points):
@@ -153,6 +157,10 @@ def enrich_settlements_with_slope(
             batch_elevs = elevation_transport(batch)
         except urllib.error.HTTPError as exc:
             if best_effort and exc.code in {429, 503}:
+                break
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if best_effort:
                 break
             raise
         if len(batch_elevs) != len(batch):

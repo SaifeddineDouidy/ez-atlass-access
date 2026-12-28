@@ -162,3 +162,33 @@ def test_enriched_steep_settlement_is_excluded_by_analyze_region():
         if f["properties"]["category"] == "recommended_site"
     ]
     assert rec_ids == ["flat"]
+
+
+def test_enrich_settlements_best_effort_survives_network_timeout():
+    import urllib.error
+
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [-7.9 + i * 0.001, 31.2]},
+            "properties": {"id": f"d{i}"},
+        }
+        for i in range(25)
+    ]
+    calls = 0
+
+    def flaky_transport(points: list[tuple[float, float]]) -> list[float]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return [1200.0] * len(points)
+        raise urllib.error.URLError(TimeoutError("handshake timed out"))
+
+    enriched = enrich_settlements_with_slope(
+        {"type": "FeatureCollection", "features": features},
+        elevation_transport=flaky_transport,
+        best_effort=True,
+    )
+    assert len(enriched["features"]) == 25
+    assert enriched["features"][0]["properties"]["elevation_m"] == pytest.approx(1200.0)
+    assert "elevation_m" not in enriched["features"][20]["properties"]
