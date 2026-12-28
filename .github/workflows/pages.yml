@@ -34,6 +34,7 @@ jobs:
         run: |
           uv run ez-atlass-access fetch --region al-haouz --out web/data/al_haouz.geojson
           uv run ez-atlass-access fetch-settlements --region al-haouz --out web/data/settlements.geojson
+          uv run ez-atlass-access enrich-terrain --in web/data/settlements.geojson --out web/data/settlements.geojson
           uv run ez-atlass-access analyze \
             --osm web/data/al_haouz.geojson \
             --settlements web/data/settlements.geojson \
