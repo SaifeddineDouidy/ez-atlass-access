@@ -164,10 +164,12 @@ def main(
         return 0
     if args.command == "enrich-terrain":
         settlements_geojson = json.loads(args.input_path.read_text(encoding="utf-8"))
+        delay = 0.35 if elevation_transport is default_elevation_transport else 0.0
         enriched = enrich_settlements_with_slope(
             settlements_geojson,
             elevation_transport=elevation_transport,
             step_m=args.step_m,
+            batch_delay_s=delay,
         )
         written = _write_geojson(args.out, enriched)
         print(f"Wrote {written}")

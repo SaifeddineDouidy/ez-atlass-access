@@ -2,6 +2,8 @@
 
 import json
 import math
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -58,6 +60,8 @@ def default_elevation_transport(
     *,
     endpoint: str = OPEN_METEO_ELEVATION_URL,
     timeout_s: float = 30.0,
+    max_retries: int = 4,
+    backoff_s: float = 1.5,
 ) -> list[float]:
     """Fetch Copernicus DEM elevations (meters) from Open-Meteo for (lat, lon) pairs."""
     if not points:
@@ -72,8 +76,19 @@ def default_elevation_transport(
         },
         method="GET",
     )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
+    payload: dict[str, Any] | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code not in {429, 503} or attempt == max_retries:
+                raise
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            delay = float(retry_after) if retry_after and retry_after.isdigit() else backoff_s * (2**attempt)
+            time.sleep(delay)
+    assert payload is not None
     elevations = payload.get("elevation")
     if not isinstance(elevations, list) or len(elevations) != len(points):
         raise ValueError("Elevation API returned unexpected elevation count")
@@ -98,6 +113,7 @@ def enrich_settlements_with_slope(
     *,
     elevation_transport: Callable[[list[tuple[float, float]]], list[float]] = default_elevation_transport,
     step_m: float = 30.0,
+    batch_delay_s: float = 0.0,
 ) -> dict[str, Any]:
     """Attach real DEM elevation_m and slope_deg to each Point settlement feature."""
     step = _require_positive_step(step_m)
@@ -124,6 +140,8 @@ def enrich_settlements_with_slope(
     elevations: list[float] = []
     batch_size = (MAX_POINTS_PER_BATCH // 5) * 5
     for start in range(0, len(all_stencil_points), batch_size):
+        if start > 0 and batch_delay_s > 0:
+            time.sleep(batch_delay_s)
         batch = all_stencil_points[start : start + batch_size]
         batch_elevs = elevation_transport(batch)
         if len(batch_elevs) != len(batch):
