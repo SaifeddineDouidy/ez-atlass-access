@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ez-atlass-access — Al Haouz Rural Infrastructure Map</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    #panel {
+      position: absolute; top: 12px; left: 12px; z-index: 10;
+      background: rgba(255, 255, 255, 0.95); padding: 14px 16px;
+      border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+      max-width: 260px; font-size: 13px;
+    }
+    #panel h1 { margin: 0 0 6px; font-size: 15px; }
+    #panel p { margin: 0 0 10px; color: #555; font-size: 12px; }
+    .layer-toggle { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    #status { margin-top: 10px; font-size: 11px; color: #666; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="panel">
+    <h1>ez-atlass-access (Al Haouz)</h1>
+    <p>Open-source rural accessibility layers from OpenStreetMap.</p>
+    <label class="layer-toggle"><input type="checkbox" data-layer="schools" checked /><span class="swatch" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" checked /><span class="swatch" style="background:#dc2626"></span>Clinics & Hospitals (<span id="count-clinic">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="pistas" checked /><span class="swatch" style="background:#d97706"></span>Unpaved Pistas (<span id="count-pista">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="roads" checked /><span class="swatch" style="background:#475569"></span>Paved Roads (<span id="count-road">0</span>)</label>
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:8px 0" />
+    <label class="layer-toggle"><input type="checkbox" data-layer="underserved" checked /><span class="swatch" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="recommended" checked /><span class="swatch" style="background:#16a34a"></span>Recommended Sites (<span id="count-recommended_site">0</span>)</label>
+    <div id="status">Loading data/al_haouz.geojson…</div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    const map = new maplibregl.Map({
+      container: "map",
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: "raster",
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            attribution: "&copy; OpenStreetMap contributors"
+          }
+        },
+        layers: [{ id: "osm", type: "raster", source: "osm" }]
+      },
+      center: [-7.80, 31.25],
+      zoom: 9.5
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), "top-right");
+
+    map.on("load", async () => {
+      const statusEl = document.getElementById("status");
+      try {
+        const res = await fetch("data/al_haouz.geojson");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const counts = { school: 0, clinic: 0, pista: 0, road: 0 };
+        for (const f of data.features || []) {
+          const cat = f.properties?.category;
+          if (cat in counts) counts[cat]++;
+        }
+        for (const [k, v] of Object.entries(counts)) {
+          document.getElementById(`count-${k}`).textContent = v.toLocaleString();
+        }
+
+        map.addSource("al-haouz", { type: "geojson", data });
+
+        map.addLayer({
+          id: "roads",
+          type: "line",
+          source: "al-haouz",
+          filter: ["==", ["get", "category"], "road"],
+          paint: { "line-color": "#475569", "line-width": 2 }
+        });
+        map.addLayer({
+          id: "pistas",
+          type: "line",
+          source: "al-haouz",
+          filter: ["==", ["get", "category"], "pista"],
+          paint: { "line-color": "#d97706", "line-width": 1.6, "line-dasharray": [2, 2] }
+        });
+        map.addLayer({
+          id: "schools",
+          type: "circle",
+          source: "al-haouz",
+          filter: ["==", ["get", "category"], "school"],
+          paint: { "circle-color": "#2563eb", "circle-radius": 5, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
+        });
+        map.addLayer({
+          id: "clinics",
+          type: "circle",
+          source: "al-haouz",
+          filter: ["==", ["get", "category"], "clinic"],
+          paint: { "circle-color": "#dc2626", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
+        });
+
+        for (const layerId of ["schools", "clinics", "pistas", "roads"]) {
+          map.on("click", layerId, (e) => {
+            const props = e.features?.[0]?.properties || {};
+            const container = document.createElement("div");
+            const strong = document.createElement("strong");
+            strong.textContent = props.name || "(Unnamed)";
+            container.appendChild(strong);
+            container.appendChild(document.createElement("br"));
+            container.appendChild(document.createTextNode(`Category: ${props.category ?? "unknown"}`));
+            container.appendChild(document.createElement("br"));
+            container.appendChild(document.createTextNode(`OSM ID: ${props.osm_id ?? "n/a"}`));
+            new maplibregl.Popup()
+              .setLngLat(e.lngLat)
+              .setDOMContent(container)
+              .addTo(map);
+          });
+          map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+          map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
+        }
+
+        document.querySelectorAll("input[data-layer]").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            if (map.getLayer(cb.dataset.layer)) {
+              map.setLayoutProperty(cb.dataset.layer, "visibility", cb.checked ? "visible" : "none");
+            }
+          });
+        });
+
+        statusEl.textContent = `Loaded ${(data.features || []).length.toLocaleString()} features.`;
+
+        try {
+          const analysisRes = await fetch("data/analysis.geojson");
+          if (analysisRes.ok) {
+            const analysis = await analysisRes.json();
+            const aCounts = { underserved_douar: 0, recommended_site: 0 };
+            for (const f of analysis.features || []) {
+              const cat = f.properties?.category;
+              if (cat in aCounts) aCounts[cat]++;
+            }
+            for (const [k, v] of Object.entries(aCounts)) {
+              document.getElementById(`count-${k}`).textContent = v.toLocaleString();
+            }
+            map.addSource("al-haouz-analysis", { type: "geojson", data: analysis });
+            map.addLayer({
+              id: "underserved",
+              type: "circle",
+              source: "al-haouz-analysis",
+              filter: ["==", ["get", "category"], "underserved_douar"],
+              paint: { "circle-color": "#f97316", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
+            });
+            map.addLayer({
+              id: "recommended",
+              type: "circle",
+              source: "al-haouz-analysis",
+              filter: ["==", ["get", "category"], "recommended_site"],
+              paint: { "circle-color": "#16a34a", "circle-radius": 8, "circle-stroke-width": 2, "circle-stroke-color": "#fff" }
+            });
+            for (const layerId of ["underserved", "recommended"]) {
+              map.on("click", layerId, (e) => {
+                const props = e.features?.[0]?.properties || {};
+                const container = document.createElement("div");
+                const strong = document.createElement("strong");
+                strong.textContent = props.name || props.candidate_id || "(Site)";
+                container.appendChild(strong);
+                container.appendChild(document.createElement("br"));
+                container.appendChild(document.createTextNode(`Type: ${props.category ?? "unknown"}`));
+                if (props.travel_minutes !== undefined) {
+                  container.appendChild(document.createElement("br"));
+                  container.appendChild(document.createTextNode(`Walk time: ${props.travel_minutes} min`));
+                }
+                if (props.covered_population !== undefined) {
+                  container.appendChild(document.createElement("br"));
+                  container.appendChild(document.createTextNode(`Covers: ${props.covered_population} people`));
+                }
+                new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(container).addTo(map);
+              });
+              map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+              map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
+            }
+          }
+        } catch (_err) {
+          // Optional overlay; silently skip if analysis.geojson has not been generated yet.
+        }
+      } catch (err) {
+        statusEl.textContent = `No data yet (${err.message}). Run: uv run ez-atlass-access fetch`;
+      }
+    });
+  </script>
+</body>
+</html>

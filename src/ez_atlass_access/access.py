@@ -1,0 +1,177 @@
+"""Terrain-adjusted accessibility scoring and optimal facility placement."""
+
+import math
+from typing import Any
+
+EARTH_RADIUS_KM = 6371.0088
+DEFAULT_MAX_SLOPE_DEG = 15.0
+DEFAULT_MIN_OUED_DISTANCE_M = 50.0
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in kilometers between two WGS84 coordinates."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def score_settlement_access(
+    settlements: list[dict[str, Any]],
+    facilities: list[dict[str, Any]],
+    max_minutes: float = 45.0,
+    walk_kmh: float = 4.0,
+    terrain_factor: float = 1.35,
+) -> list[dict[str, Any]]:
+    """Score each settlement by terrain-adjusted walking time to its nearest facility.
+
+    terrain_factor > 1.0 accounts for High Atlas mountain slope and path winding
+    relative to straight-line Haversine distance.
+    """
+    if walk_kmh <= 0:
+        raise ValueError("walk_kmh must be positive")
+    if terrain_factor <= 0:
+        raise ValueError("terrain_factor must be positive")
+
+    scored: list[dict[str, Any]] = []
+    for settlement in settlements:
+        if not facilities:
+            scored.append(
+                {
+                    **settlement,
+                    "nearest_facility_id": None,
+                    "distance_km": math.inf,
+                    "travel_minutes": math.inf,
+                    "underserved": True,
+                }
+            )
+            continue
+
+        nearest_id: Any = None
+        min_dist = math.inf
+        for facility in facilities:
+            dist = haversine_km(
+                float(settlement["lat"]),
+                float(settlement["lon"]),
+                float(facility["lat"]),
+                float(facility["lon"]),
+            )
+            if dist < min_dist:
+                min_dist = dist
+                nearest_id = facility.get("id")
+
+        travel_minutes = (min_dist * terrain_factor / walk_kmh) * 60.0
+        scored.append(
+            {
+                **settlement,
+                "nearest_facility_id": nearest_id,
+                "distance_km": round(min_dist, 3),
+                "travel_minutes": round(travel_minutes, 1),
+                "underserved": travel_minutes > max_minutes,
+            }
+        )
+    return scored
+
+
+def is_site_buildable(
+    candidate: dict[str, Any],
+    max_slope_deg: float = DEFAULT_MAX_SLOPE_DEG,
+    min_oued_distance_m: float = DEFAULT_MIN_OUED_DISTANCE_M,
+) -> bool:
+    """Return False if a candidate violates hard mountain buildability constraints."""
+    slope = candidate.get("slope_deg")
+    if slope is not None and float(slope) > max_slope_deg:
+        return False
+    oued_dist = candidate.get("oued_distance_m")
+    return not (oued_dist is not None and float(oued_dist) < min_oued_distance_m)
+
+
+def _suitability_multiplier(
+    candidate: dict[str, Any],
+    max_slope_deg: float,
+) -> float:
+    """Weight buildable sites in (0, 1]: gentler slopes and closer roads score higher."""
+    slope = float(candidate.get("slope_deg", 0.0))
+    road_km = float(candidate.get("road_distance_km", 0.0))
+    slope_score = max(0.2, 1.0 - (max(0.0, slope) / max(max_slope_deg, 1.0)) * 0.5)
+    road_score = 1.0 / (1.0 + max(0.0, road_km) * 0.15)
+    return round(slope_score * road_score, 4)
+
+
+def select_optimal_sites(
+    underserved_settlements: list[dict[str, Any]],
+    k: int = 3,
+    coverage_radius_km: float = 5.0,
+    max_slope_deg: float = DEFAULT_MAX_SLOPE_DEG,
+    min_oued_distance_m: float = DEFAULT_MIN_OUED_DISTANCE_M,
+) -> list[dict[str, Any]]:
+    """Greedy maximum-coverage location-allocation over buildable underserved sites.
+
+    Rejects candidates violating slope/oued constraints (see docs/research/mountain-site-suitability.md),
+    then ranks viable candidates by newly covered population weighted by terrain & road suitability.
+    """
+    if k <= 0 or not underserved_settlements:
+        return []
+    if coverage_radius_km <= 0:
+        raise ValueError("coverage_radius_km must be positive")
+
+    uncovered_indices = set(range(len(underserved_settlements)))
+    buildable_indices = {
+        idx
+        for idx, item in enumerate(underserved_settlements)
+        if is_site_buildable(item, max_slope_deg=max_slope_deg, min_oued_distance_m=min_oued_distance_m)
+    }
+    selected: list[dict[str, Any]] = []
+
+    for _ in range(k):
+        if not uncovered_indices or not buildable_indices:
+            break
+
+        best_candidate: int | None = None
+        best_covered: list[int] = []
+        best_pop = 0
+        best_score = -1.0
+
+        for idx in sorted(buildable_indices):
+            cand = underserved_settlements[idx]
+            covered_now = [
+                other_idx
+                for other_idx in uncovered_indices
+                if haversine_km(
+                    float(cand["lat"]),
+                    float(cand["lon"]),
+                    float(underserved_settlements[other_idx]["lat"]),
+                    float(underserved_settlements[other_idx]["lon"]),
+                )
+                <= coverage_radius_km
+            ]
+            pop = sum(int(underserved_settlements[i].get("population", 1)) for i in covered_now)
+            if pop <= 0:
+                continue
+            suitability = _suitability_multiplier(cand, max_slope_deg=max_slope_deg)
+            weighted_score = pop * suitability
+            if weighted_score > best_score:
+                best_score = weighted_score
+                best_pop = pop
+                best_candidate = idx
+                best_covered = covered_now
+
+        if best_candidate is None:
+            break
+
+        chosen = underserved_settlements[best_candidate]
+        selected.append(
+            {
+                "candidate_id": chosen.get("id"),
+                "lat": float(chosen["lat"]),
+                "lon": float(chosen["lon"]),
+                "covered_population": best_pop,
+                "suitability_score": round(best_score, 2),
+                "covered_ids": [underserved_settlements[i].get("id") for i in best_covered],
+            }
+        )
+        uncovered_indices.difference_update(best_covered)
+        buildable_indices.discard(best_candidate)
+
+    return selected

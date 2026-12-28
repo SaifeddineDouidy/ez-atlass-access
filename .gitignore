@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Geospatial raw data & large rasters
+data/raw/
+data/interim/
+web/data/
+*.tif
+*.tiff
+*.pbf
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.prj
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

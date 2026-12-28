@@ -1,0 +1,42 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --dev
+      - name: Fetch Al Haouz OSM & Settlements and Run Analysis
+        run: |
+          uv run ez-atlass-access fetch --region al-haouz --out web/data/al_haouz.geojson
+          uv run ez-atlass-access fetch-settlements --region al-haouz --out web/data/settlements.geojson
+          uv run ez-atlass-access analyze \
+            --osm web/data/al_haouz.geojson \
+            --settlements web/data/settlements.geojson \
+            --category school \
+            --k 5 \
+            --out web/data/analysis.geojson
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
