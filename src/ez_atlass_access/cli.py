@@ -128,6 +128,11 @@ def _build_parser() -> argparse.ArgumentParser:
         default=30.0,
         help="Stencil step distance in meters (default: 30m Copernicus DEM).",
     )
+    terrain_parser.add_argument(
+        "--best-effort",
+        action="store_true",
+        help="Stop gracefully on HTTP 429/503 rate limits instead of failing.",
+    )
     return parser
 
 
@@ -170,6 +175,7 @@ def main(
             elevation_transport=elevation_transport,
             step_m=args.step_m,
             batch_delay_s=delay,
+            best_effort=args.best_effort,
         )
         written = _write_geojson(args.out, enriched)
         print(f"Wrote {written}")

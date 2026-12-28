@@ -59,9 +59,10 @@ def default_elevation_transport(
     points: list[tuple[float, float]],
     *,
     endpoint: str = OPEN_METEO_ELEVATION_URL,
-    timeout_s: float = 30.0,
-    max_retries: int = 4,
-    backoff_s: float = 1.5,
+    timeout_s: float = 15.0,
+    max_retries: int = 2,
+    backoff_s: float = 1.0,
+    max_retry_wait_s: float = 5.0,
 ) -> list[float]:
     """Fetch Copernicus DEM elevations (meters) from Open-Meteo for (lat, lon) pairs."""
     if not points:
@@ -86,8 +87,12 @@ def default_elevation_transport(
             if exc.code not in {429, 503} or attempt == max_retries:
                 raise
             retry_after = exc.headers.get("Retry-After") if exc.headers else None
-            delay = float(retry_after) if retry_after and retry_after.isdigit() else backoff_s * (2**attempt)
-            time.sleep(delay)
+            raw_delay = (
+                float(retry_after)
+                if retry_after and retry_after.isdigit()
+                else backoff_s * (2**attempt)
+            )
+            time.sleep(min(raw_delay, max_retry_wait_s))
     assert payload is not None
     elevations = payload.get("elevation")
     if not isinstance(elevations, list) or len(elevations) != len(points):
@@ -114,6 +119,7 @@ def enrich_settlements_with_slope(
     elevation_transport: Callable[[list[tuple[float, float]]], list[float]] = default_elevation_transport,
     step_m: float = 30.0,
     batch_delay_s: float = 0.0,
+    best_effort: bool = False,
 ) -> dict[str, Any]:
     """Attach real DEM elevation_m and slope_deg to each Point settlement feature."""
     step = _require_positive_step(step_m)
@@ -143,7 +149,12 @@ def enrich_settlements_with_slope(
         if start > 0 and batch_delay_s > 0:
             time.sleep(batch_delay_s)
         batch = all_stencil_points[start : start + batch_size]
-        batch_elevs = elevation_transport(batch)
+        try:
+            batch_elevs = elevation_transport(batch)
+        except urllib.error.HTTPError as exc:
+            if best_effort and exc.code in {429, 503}:
+                break
+            raise
         if len(batch_elevs) != len(batch):
             raise ValueError(
                 f"elevation_transport returned {len(batch_elevs)} values for {len(batch)} points"
@@ -151,7 +162,8 @@ def enrich_settlements_with_slope(
         elevations.extend(batch_elevs)
 
     enrichment_by_idx: dict[int, tuple[float, float]] = {}
-    for pos, feat_idx in enumerate(point_indices):
+    enriched_count = len(elevations) // 5
+    for pos, feat_idx in enumerate(point_indices[:enriched_count]):
         base = pos * 5
         elev_c, elev_n, elev_s, elev_e, elev_w = elevations[base : base + 5]
         center = _require_finite_number("elev_c", elev_c)
