@@ -1,10 +1,13 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from ez_atlass_access.cli import main
 from ez_atlass_access.osm import AL_HAOUZ
 from ez_atlass_access.settlements import (
     build_settlements_overpass_query,
+    merge_settlement_collections,
     normalize_osm_settlements,
 )
 
@@ -106,3 +109,98 @@ def test_normalize_settlements_rejects_booleans_and_non_finite_coords() -> None:
     geojson = normalize_osm_settlements(raw)
     assert len(geojson["features"]) == 1
     assert geojson["features"][0]["properties"]["population"] == 150
+
+
+def test_merge_settlement_collections_deduplicates_near_osm_and_tags_unmapped() -> None:
+    osm = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [-7.919, 31.136]},
+                "properties": {"id": "osm-1", "name": "Imlil", "population": 400},
+            }
+        ],
+    }
+    ai = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                # ~111m north of Imlil -> should be deduplicated (< 300m)
+                "geometry": {"type": "Point", "coordinates": [-7.919, 31.137]},
+                "properties": {"id": "gob-0001", "name": "Cluster 1", "population": 250},
+            },
+            {
+                "type": "Feature",
+                # ~11km away -> should be kept and tagged unmapped_in_osm=True
+                "geometry": {"type": "Point", "coordinates": [-7.800, 31.200]},
+                "properties": {"id": "gob-0002", "name": "Cluster 2", "population": 120},
+            },
+        ],
+    }
+
+    merged = merge_settlement_collections(osm, ai, dedup_radius_m=300.0)
+
+    assert merged["type"] == "FeatureCollection"
+    by_id = {f["properties"]["id"]: f for f in merged["features"]}
+    assert set(by_id.keys()) == {"osm-1", "gob-0002"}
+    assert by_id["gob-0002"]["properties"]["unmapped_in_osm"] is True
+    assert "unmapped_in_osm" not in ai["features"][1]["properties"]
+
+    with pytest.raises(ValueError, match="dedup_radius_m"):
+        merge_settlement_collections(osm, ai, dedup_radius_m=0.0)
+    with pytest.raises(ValueError, match="dedup_radius_m"):
+        merge_settlement_collections(osm, ai, dedup_radius_m=True)  # type: ignore[arg-type]
+
+
+def test_cli_merge_settlements_writes_merged_geojson(tmp_path: Path) -> None:
+    osm_file = tmp_path / "osm.geojson"
+    ai_file = tmp_path / "ai.geojson"
+    out_file = tmp_path / "merged.geojson"
+    osm_file.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [-7.919, 31.136]},
+                        "properties": {"id": "osm-1", "name": "Imlil", "population": 400},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    ai_file.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [-7.800, 31.200]},
+                        "properties": {"id": "gob-0002", "name": "Cluster 2", "population": 120},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(
+        [
+            "merge-settlements",
+            "--osm",
+            str(osm_file),
+            "--ai",
+            str(ai_file),
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert code == 0
+    written = json.loads(out_file.read_text(encoding="utf-8"))
+    assert len(written["features"]) == 2
+    assert written["features"][1]["properties"]["unmapped_in_osm"] is True

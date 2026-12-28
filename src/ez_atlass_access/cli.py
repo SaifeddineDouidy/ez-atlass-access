@@ -13,7 +13,10 @@ from ez_atlass_access.osm import (
     default_overpass_transport,
     fetch_osm_geojson,
 )
-from ez_atlass_access.settlements import fetch_settlements_geojson
+from ez_atlass_access.settlements import (
+    fetch_settlements_geojson,
+    merge_settlement_collections,
+)
 from ez_atlass_access.terrain import (
     default_elevation_transport,
     enrich_settlements_with_slope,
@@ -133,6 +136,25 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Stop gracefully on HTTP 429/503 rate limits instead of failing.",
     )
+
+    merge_parser = subparsers.add_parser(
+        "merge-settlements",
+        help="Merge OSM settlements with AI-detected satellite clusters (deduplicating near OSM).",
+    )
+    merge_parser.add_argument("--osm", type=Path, required=True, help="OSM settlements GeoJSON path.")
+    merge_parser.add_argument("--ai", type=Path, required=True, help="AI satellite settlements GeoJSON path.")
+    merge_parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("web/data/settlements.geojson"),
+        help="Output merged settlements GeoJSON path.",
+    )
+    merge_parser.add_argument(
+        "--dedup-radius-m",
+        type=float,
+        default=300.0,
+        help="Deduplication radius in meters around existing OSM settlements.",
+    )
     return parser
 
 
@@ -178,6 +200,17 @@ def main(
             best_effort=args.best_effort,
         )
         written = _write_geojson(args.out, enriched)
+        print(f"Wrote {written}")
+        return 0
+    if args.command == "merge-settlements":
+        osm_geojson = json.loads(args.osm.read_text(encoding="utf-8"))
+        ai_geojson = json.loads(args.ai.read_text(encoding="utf-8"))
+        merged = merge_settlement_collections(
+            osm_geojson,
+            ai_geojson,
+            dedup_radius_m=args.dedup_radius_m,
+        )
+        written = _write_geojson(args.out, merged)
         print(f"Wrote {written}")
         return 0
     return 1

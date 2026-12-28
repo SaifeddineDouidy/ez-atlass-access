@@ -143,6 +143,9 @@
             strong.textContent = props.name || props.candidate_id || "(Site)";
             container.appendChild(strong);
             addLine(layerId === "recommended" ? "Recommended buildable site" : "Underserved douar");
+            if (props.unmapped_in_osm === true || props.unmapped_in_osm === "true") {
+              addLine("Source: AI satellite detection (missing from OSM)");
+            }
             if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
               addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
             }

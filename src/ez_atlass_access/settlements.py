@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable
 from typing import Any
 
+from ez_atlass_access.access import haversine_km
 from ez_atlass_access.osm import RegionConfig, default_overpass_transport
 
 # Conservative rural population defaults when OSM lacks a numeric population tag.
@@ -82,3 +83,52 @@ def fetch_settlements_geojson(
     """Fetch and normalize rural settlements for a region."""
     query = build_settlements_overpass_query(region)
     return normalize_osm_settlements(transport(query))
+
+
+def _extract_point_coords(feature: Any) -> tuple[float, float] | None:
+    if not isinstance(feature, dict):
+        return None
+    geom = feature.get("geometry")
+    if not isinstance(geom, dict) or geom.get("type") != "Point":
+        return None
+    coords = geom.get("coordinates")
+    if not isinstance(coords, list) or len(coords) < 2:
+        return None
+    lon, lat = coords[0], coords[1]
+    if not (_is_finite_number(lon) and _is_finite_number(lat)):
+        return None
+    return (float(lat), float(lon))
+
+
+def merge_settlement_collections(
+    osm_settlements: dict[str, Any],
+    ai_settlements: dict[str, Any],
+    *,
+    dedup_radius_m: float = 300.0,
+) -> dict[str, Any]:
+    """Merge OSM settlements with AI-detected satellite clusters, deduplicating near OSM points."""
+    if not _is_finite_number(dedup_radius_m) or dedup_radius_m <= 0:
+        raise ValueError("dedup_radius_m must be a finite positive number")
+
+    dedup_radius_km = float(dedup_radius_m) / 1000.0
+    osm_features = list(osm_settlements.get("features") or [])
+    osm_points: list[tuple[float, float]] = []
+    for feat in osm_features:
+        pt = _extract_point_coords(feat)
+        if pt is not None:
+            osm_points.append(pt)
+
+    merged_features: list[dict[str, Any]] = list(osm_features)
+    for feat in ai_settlements.get("features") or []:
+        pt = _extract_point_coords(feat)
+        if pt is None:
+            continue
+        lat, lon = pt
+        if any(haversine_km(lat, lon, o_lat, o_lon) <= dedup_radius_km for o_lat, o_lon in osm_points):
+            continue
+        raw_props = feat.get("properties")
+        props = dict(raw_props) if isinstance(raw_props, dict) else {}
+        props["unmapped_in_osm"] = True
+        merged_features.append({**feat, "properties": props})
+
+    return {"type": "FeatureCollection", "features": merged_features}
