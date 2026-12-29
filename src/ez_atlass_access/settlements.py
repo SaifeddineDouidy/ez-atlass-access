@@ -14,6 +14,11 @@ DEFAULT_POPULATION_BY_PLACE: dict[str, int] = {
     "isolated_dwelling": 30,
 }
 
+# Cap single-node rural douar population so commune-level OSM census tags
+# (e.g. Tidili Mesfioua tagged with 21,706 across 30+ villages) do not distort
+# rural site placement or staffing estimates.
+MAX_SINGLE_DOUAR_POPULATION = 3000
+
 
 def build_settlements_overpass_query(region: RegionConfig) -> str:
     """Build an Overpass QL query for rural settlements (villages, hamlets, dwellings)."""
@@ -34,11 +39,11 @@ def _is_finite_number(value: Any) -> bool:
 
 def _parse_population(raw_value: Any, place_type: str) -> int:
     if isinstance(raw_value, int) and not isinstance(raw_value, bool) and raw_value > 0:
-        return raw_value
+        return min(raw_value, MAX_SINGLE_DOUAR_POPULATION)
     if isinstance(raw_value, str):
         digits = raw_value.strip().replace(",", "").replace(" ", "")
         if digits.isdigit() and int(digits) > 0:
-            return int(digits)
+            return min(int(digits), MAX_SINGLE_DOUAR_POPULATION)
     return DEFAULT_POPULATION_BY_PLACE[place_type]
 
 

@@ -204,3 +204,19 @@ def test_cli_merge_settlements_writes_merged_geojson(tmp_path: Path) -> None:
     written = json.loads(out_file.read_text(encoding="utf-8"))
     assert len(written["features"]) == 2
     assert written["features"][1]["properties"]["unmapped_in_osm"] is True
+
+
+def test_normalize_osm_settlements_caps_commune_level_population_outliers() -> None:
+    raw = {
+        "elements": [
+            {
+                "type": "node",
+                "id": 2272925612,
+                "lat": 31.462,
+                "lon": -7.608,
+                "tags": {"place": "village", "name": "Tidili Mesfioua", "population": "21706"},
+            }
+        ]
+    }
+    geojson = normalize_osm_settlements(raw)
+    assert geojson["features"][0]["properties"]["population"] == 3000
