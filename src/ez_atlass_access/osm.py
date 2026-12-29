@@ -31,6 +31,22 @@ AL_HAOUZ = RegionConfig(
     east=-7.15,
 )
 
+TAROUDANT = RegionConfig(
+    name="Taroudant",
+    south=29.95,
+    west=-9.25,
+    north=31.05,
+    east=-7.55,
+)
+
+AZILAL = RegionConfig(
+    name="Azilal",
+    south=31.45,
+    west=-7.15,
+    north=32.35,
+    east=-5.85,
+)
+
 
 def build_overpass_query(region: RegionConfig) -> str:
     """Build an Overpass QL query for schools, clinics/hospitals, and roads/pistas."""

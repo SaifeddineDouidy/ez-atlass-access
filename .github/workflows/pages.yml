@@ -49,6 +49,20 @@ jobs:
             --k 5 \
             --season winter \
             --out web/data/analysis_winter.geojson
+          uv run ez-atlass-access analyze \
+            --osm web/data/al_haouz.geojson \
+            --settlements web/data/settlements.geojson \
+            --category clinic \
+            --k 5 \
+            --season summer \
+            --out web/data/analysis_clinic.geojson
+          uv run ez-atlass-access analyze \
+            --osm web/data/al_haouz.geojson \
+            --settlements web/data/settlements.geojson \
+            --category clinic \
+            --k 5 \
+            --season winter \
+            --out web/data/analysis_clinic_winter.geojson
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

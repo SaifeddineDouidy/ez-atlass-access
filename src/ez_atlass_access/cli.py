@@ -9,6 +9,8 @@ from typing import Any
 from ez_atlass_access.analyze import analyze_region
 from ez_atlass_access.osm import (
     AL_HAOUZ,
+    AZILAL,
+    TAROUDANT,
     RegionConfig,
     default_overpass_transport,
     fetch_osm_geojson,
@@ -24,6 +26,8 @@ from ez_atlass_access.terrain import (
 
 REGIONS: dict[str, RegionConfig] = {
     "al-haouz": AL_HAOUZ,
+    "taroudant": TAROUDANT,
+    "azilal": AZILAL,
 }
 
 

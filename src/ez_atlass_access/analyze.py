@@ -4,6 +4,7 @@ import math
 from typing import Any
 
 from ez_atlass_access.access import score_settlement_access, select_optimal_sites
+from ez_atlass_access.manpower import attach_manpower
 
 
 def _sanitize_json_value(value: Any) -> Any:
@@ -88,7 +89,11 @@ def analyze_region(
         for item in underserved
     ]
     features.extend(
-        _to_point_feature(site, category="recommended_site", target_service=category)
+        _to_point_feature(
+            attach_manpower(site, category),
+            category="recommended_site",
+            target_service=category,
+        )
         for site in recommended
     )
     return {"type": "FeatureCollection", "features": features}

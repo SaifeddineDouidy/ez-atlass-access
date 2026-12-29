@@ -75,6 +75,10 @@
       <h1>Al Haouz</h1>
     </div>
     <p>Open-source rural access map built with free AI &amp; satellite data. Flip seasons to see High Atlas winter isolation.</p>
+    <div class="season-bar" role="group" aria-label="Service category">
+      <button type="button" class="season-btn active" id="btn-school">Schools</button>
+      <button type="button" class="season-btn" id="btn-clinic">Clinics</button>
+    </div>
     <div class="season-bar" role="group" aria-label="Season mode">
       <button type="button" class="season-btn active" id="btn-summer">Summer</button>
       <button type="button" class="season-btn winter" id="btn-winter">Winter (Nov-Mar)</button>
@@ -249,6 +253,12 @@
             if (props.covered_population !== undefined && props.covered_population !== null) {
               addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
             }
+            if (props.teachers_needed !== undefined && props.teachers_needed !== null) {
+              addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} classroom(s)`);
+            }
+            if (props.nurses_needed !== undefined && props.nurses_needed !== null) {
+              addLine(`Est. staffing: ${props.nurses_needed} nurse(s), ${props.doctors_needed || 0} doctor(s)`);
+            }
           } else {
             strong.textContent = props.name || "(Unnamed)";
             container.appendChild(strong);
@@ -419,6 +429,12 @@
                       addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
                     }
                     addLine(`Estimated reach: ~${Number(props.covered_population || 0).toLocaleString()} people`);
+                    if (props.teachers_needed !== undefined && props.teachers_needed !== null) {
+                      addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} classroom(s)`);
+                    }
+                    if (props.nurses_needed !== undefined && props.nurses_needed !== null) {
+                      addLine(`Est. staffing: ${props.nurses_needed} nurse(s), ${props.doctors_needed || 0} doctor(s)`);
+                    }
                     showPopup(coords, container);
                   }
                 });
@@ -426,38 +442,57 @@
               });
             };
 
-            const analysisCache = { summer: analysis, winter: null };
+            const DATASET_URLS = {
+              "school:summer": "data/analysis.geojson",
+              "school:winter": "data/analysis_winter.geojson",
+              "clinic:summer": "data/analysis_clinic.geojson",
+              "clinic:winter": "data/analysis_clinic_winter.geojson",
+            };
+            const analysisCache = { "school:summer": analysis };
+            let activeCategory = "school";
             let activeSeason = "summer";
             applyAnalysis(analysis);
 
+            const btnSchool = document.getElementById("btn-school");
+            const btnClinic = document.getElementById("btn-clinic");
             const btnSummer = document.getElementById("btn-summer");
             const btnWinter = document.getElementById("btn-winter");
-            btnSummer.addEventListener("click", () => {
-              activeSeason = "summer";
-              btnSummer.classList.add("active");
-              btnWinter.classList.remove("active");
-              if (analysisCache.summer) applyAnalysis(analysisCache.summer);
-            });
-            btnWinter.addEventListener("click", async () => {
-              activeSeason = "winter";
-              btnWinter.classList.add("active");
-              btnSummer.classList.remove("active");
-              if (!analysisCache.winter) {
+
+            const syncButtons = () => {
+              btnSchool.classList.toggle("active", activeCategory === "school");
+              btnClinic.classList.toggle("active", activeCategory === "clinic");
+              btnSummer.classList.toggle("active", activeSeason === "summer");
+              btnWinter.classList.toggle("active", activeSeason === "winter");
+            };
+
+            const switchDataset = async (nextCategory, nextSeason) => {
+              const prevCategory = activeCategory;
+              const prevSeason = activeSeason;
+              activeCategory = nextCategory;
+              activeSeason = nextSeason;
+              syncButtons();
+              const key = `${nextCategory}:${nextSeason}`;
+              if (!analysisCache[key]) {
                 try {
-                  const wRes = await fetch("data/analysis_winter.geojson");
-                  if (wRes.ok) analysisCache.winter = await wRes.json();
+                  const r = await fetch(DATASET_URLS[key]);
+                  if (r.ok) analysisCache[key] = await r.json();
                 } catch (_e) {}
               }
-              if (activeSeason !== "winter") return;
-              if (analysisCache.winter) {
-                applyAnalysis(analysisCache.winter);
+              if (activeCategory !== nextCategory || activeSeason !== nextSeason) return;
+              if (analysisCache[key]) {
+                applyAnalysis(analysisCache[key]);
               } else {
-                activeSeason = "summer";
-                btnSummer.classList.add("active");
-                btnWinter.classList.remove("active");
-                statusEl.textContent = "Winter dataset not generated yet (run: analyze --season winter).";
+                activeCategory = prevCategory;
+                activeSeason = prevSeason;
+                syncButtons();
+                statusEl.textContent = `Dataset not generated yet for ${nextCategory} (${nextSeason}).`;
               }
-            });
+            };
+
+            btnSchool.addEventListener("click", () => switchDataset("school", activeSeason));
+            btnClinic.addEventListener("click", () => switchDataset("clinic", activeSeason));
+            btnSummer.addEventListener("click", () => switchDataset(activeCategory, "summer"));
+            btnWinter.addEventListener("click", () => switchDataset(activeCategory, "winter"));
           }
         } catch (_err) {
           // Optional overlay; silently skip if analysis.geojson has not been generated yet.
