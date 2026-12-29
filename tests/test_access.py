@@ -121,3 +121,32 @@ def test_select_optimal_sites_skips_unbuildable_candidates_and_prefers_gentler_c
 
     assert [s["candidate_id"] for s in sites] == ["flat_near", "steep_far"]
     assert sites[0]["suitability_score"] > sites[1]["suitability_score"]
+
+
+def test_score_settlement_access_winter_mode_applies_snowline_and_terrain_penalty() -> None:
+    # ~1.5 km north of school:
+    # Summer (1.35x @ 4 km/h): ~30 min (served)
+    # Winter low-altitude (1.85x): ~41.7 min (still served)
+    # Winter high-altitude >= 1800m (1.85x * 1.35x snow): ~56.3 min (underserved + winter_snow_risk)
+    settlements = [
+        {"id": "low", "lat": 31.2135, "lon": -7.910, "population": 120, "elevation_m": 1200.0},
+        {"id": "high", "lat": 31.2135, "lon": -7.910, "population": 120, "elevation_m": 2100.0},
+    ]
+    facilities = [{"id": "s1", "lat": 31.2000, "lon": -7.910}]
+
+    summer = {s["id"]: s for s in score_settlement_access(settlements, facilities, season="summer")}
+    winter = {s["id"]: s for s in score_settlement_access(settlements, facilities, season="winter")}
+
+    assert summer["low"]["underserved"] is False
+    assert summer["high"]["underserved"] is False
+    assert summer["high"]["winter_snow_risk"] is False
+
+    assert winter["low"]["travel_minutes"] > summer["low"]["travel_minutes"]
+    assert winter["low"]["winter_snow_risk"] is False
+    assert winter["high"]["travel_minutes"] > winter["low"]["travel_minutes"]
+    assert winter["high"]["underserved"] is True
+    assert winter["high"]["winter_snow_risk"] is True
+    assert winter["high"]["season"] == "winter"
+
+    with pytest.raises(ValueError, match="season"):
+        score_settlement_access(settlements, facilities, season="monsoon")

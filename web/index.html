@@ -20,6 +20,20 @@
     .brand-logo { height: 34px; width: auto; border-radius: 6px; }
     #panel h1 { margin: 0; font-size: 15px; }
     #panel p { margin: 0 0 10px; color: #475569; font-size: 12px; }
+    .season-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
+    }
+    .season-btn {
+      border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      border-radius: 8px; padding: 6px 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .season-btn.active {
+      background: #0f172a; color: #fff; border-color: #0f172a;
+    }
+    .season-btn.winter.active {
+      background: #1d4ed8; color: #fff; border-color: #1d4ed8;
+    }
     .stats-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
     }
@@ -60,7 +74,11 @@
       <img src="assets/e2a-logo.png" alt="E2A" class="brand-logo" />
       <h1>Al Haouz</h1>
     </div>
-    <p>Open-source rural access map built with free AI &amp; satellite data. Click any pin or recommended site below.</p>
+    <p>Open-source rural access map built with free AI &amp; satellite data. Flip seasons to see High Atlas winter isolation.</p>
+    <div class="season-bar" role="group" aria-label="Season mode">
+      <button type="button" class="season-btn active" id="btn-summer">Summer</button>
+      <button type="button" class="season-btn winter" id="btn-winter">Winter (Nov-Mar)</button>
+    </div>
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-val" id="stat-underserved">—</div><div class="stat-lbl">Douars &gt; 45 min walk</div></div>
       <div class="stat-card"><div class="stat-val" id="stat-reach">—</div><div class="stat-lbl">People reached (top 5)</div></div>
@@ -212,6 +230,9 @@
             if (props.unmapped_in_osm === true || props.unmapped_in_osm === "true") {
               addLine("Source: AI satellite detection (missing from OSM)");
             }
+            if (props.winter_snow_risk === true || props.winter_snow_risk === "true") {
+              addLine("Winter snow risk (>= 1,800 m snowline)");
+            }
             if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
               addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
             }
@@ -255,24 +276,113 @@
           const analysisRes = await fetch("data/analysis.geojson");
           if (analysisRes.ok) {
             const analysis = await analysisRes.json();
-            const aCounts = { underserved_douar: 0, recommended_site: 0 };
-            const recFeatures = [];
-            for (const f of analysis.features || []) {
-              const cat = f.properties?.category;
-              if (cat in aCounts) aCounts[cat]++;
-              if (cat === "recommended_site") recFeatures.push(f);
-            }
-            for (const [k, v] of Object.entries(aCounts)) {
-              document.getElementById(`count-${k}`).textContent = v.toLocaleString();
-            }
-            document.getElementById("stat-underserved").textContent = aCounts.underserved_douar.toLocaleString();
-            const totalReach = recFeatures.reduce((acc, f) => acc + Number(f.properties?.covered_population || 0), 0);
-            document.getElementById("stat-reach").textContent = `~${totalReach.toLocaleString()}`;
+            const applyAnalysis = (analysis) => {
+              const aCounts = { underserved_douar: 0, recommended_site: 0 };
+              const recFeatures = [];
+              const underservedFeatures = [];
+              for (const f of analysis.features || []) {
+                const cat = f.properties?.category;
+                if (cat in aCounts) aCounts[cat]++;
+                if (cat === "recommended_site") recFeatures.push(f);
+                if (cat === "underserved_douar") underservedFeatures.push(f);
+              }
+              for (const [k, v] of Object.entries(aCounts)) {
+                document.getElementById(`count-${k}`).textContent = v.toLocaleString();
+              }
+              document.getElementById("stat-underserved").textContent = aCounts.underserved_douar.toLocaleString();
+              const totalReach = recFeatures.reduce((acc, f) => acc + Number(f.properties?.covered_population || 0), 0);
+              document.getElementById("stat-reach").textContent = `~${totalReach.toLocaleString()}`;
 
-            if (recFeatures.length > 0) {
+              const catchmentFeatures = recFeatures
+                .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
+                .map((f) => ({
+                  type: "Feature",
+                  geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], 5.0),
+                  properties: f.properties || {},
+                }));
+
+              const uData = { type: "FeatureCollection", features: underservedFeatures };
+              const rData = { type: "FeatureCollection", features: recFeatures };
+              const cData = { type: "FeatureCollection", features: catchmentFeatures };
+
+              if (map.getSource("underserved-src")) {
+                map.getSource("underserved-src").setData(uData);
+                map.getSource("recommended-src").setData(rData);
+                map.getSource("recommended-catchment-src").setData(cData);
+              } else {
+                map.addSource("underserved-src", {
+                  type: "geojson",
+                  data: uData,
+                  cluster: true,
+                  clusterMaxZoom: 12,
+                  clusterRadius: 45,
+                });
+                map.addSource("recommended-src", { type: "geojson", data: rData });
+                map.addSource("recommended-catchment-src", { type: "geojson", data: cData });
+                map.addLayer({
+                  id: "recommended-catchment-fill",
+                  type: "fill",
+                  source: "recommended-catchment-src",
+                  paint: { "fill-color": "#16a34a", "fill-opacity": 0.14 }
+                });
+                map.addLayer({
+                  id: "recommended-catchment-line",
+                  type: "line",
+                  source: "recommended-catchment-src",
+                  paint: { "line-color": "#15803d", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.7 }
+                });
+                map.addLayer({
+                  id: "underserved-clusters",
+                  type: "circle",
+                  source: "underserved-src",
+                  filter: ["has", "point_count"],
+                  paint: {
+                    "circle-color": ["step", ["get", "point_count"], "#fb923c", 25, "#f97316", 100, "#ea580c"],
+                    "circle-radius": ["step", ["get", "point_count"], 16, 25, 22, 100, 28],
+                    "circle-stroke-width": 2,
+                    "circle-stroke-color": "#fff"
+                  }
+                });
+                map.addLayer({
+                  id: "underserved-cluster-count",
+                  type: "symbol",
+                  source: "underserved-src",
+                  filter: ["has", "point_count"],
+                  layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 12 },
+                  paint: { "text-color": "#ffffff" }
+                });
+                map.addLayer({
+                  id: "underserved",
+                  type: "circle",
+                  source: "underserved-src",
+                  filter: ["!", ["has", "point_count"]],
+                  paint: { "circle-color": "#f97316", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
+                });
+                map.addLayer({
+                  id: "recommended",
+                  type: "circle",
+                  source: "recommended-src",
+                  paint: { "circle-color": "#16a34a", "circle-radius": 9, "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" }
+                });
+                map.on("click", "underserved-clusters", (e) => {
+                  const feature = e.features?.[0];
+                  if (!feature) return;
+                  const clusterId = feature.properties.cluster_id;
+                  map.getSource("underserved-src").getClusterExpansionZoom(clusterId, (err, zoom) => {
+                    if (err) return;
+                    map.easeTo({ center: feature.geometry.coordinates, zoom });
+                  });
+                });
+                for (const layerId of ["underserved-clusters", "underserved", "recommended"]) {
+                  map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+                  map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
+                }
+              }
+
               const wrap = document.getElementById("top-sites-wrap");
               const list = document.getElementById("top-sites-list");
-              wrap.style.display = "block";
+              list.textContent = "";
+              wrap.style.display = recFeatures.length > 0 ? "block" : "none";
               recFeatures.forEach((f, idx) => {
                 const props = f.properties || {};
                 const coords = f.geometry?.coordinates;
@@ -311,96 +421,40 @@
                 });
                 list.appendChild(btn);
               });
-            }
-            const underservedFeatures = (analysis.features || []).filter(
-              (f) => f.properties?.category === "underserved_douar"
-            );
-            const catchmentFeatures = recFeatures
-              .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
-              .map((f) => ({
-                type: "Feature",
-                geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], 5.0),
-                properties: f.properties || {},
-              }));
+            };
 
-            map.addSource("underserved-src", {
-              type: "geojson",
-              data: { type: "FeatureCollection", features: underservedFeatures },
-              cluster: true,
-              clusterMaxZoom: 12,
-              clusterRadius: 45,
-            });
-            map.addSource("recommended-src", {
-              type: "geojson",
-              data: { type: "FeatureCollection", features: recFeatures },
-            });
-            map.addSource("recommended-catchment-src", {
-              type: "geojson",
-              data: { type: "FeatureCollection", features: catchmentFeatures },
-            });
+            const analysisCache = { summer: analysis, winter: null };
+            let activeSeason = "summer";
+            applyAnalysis(analysis);
 
-            map.addLayer({
-              id: "recommended-catchment-fill",
-              type: "fill",
-              source: "recommended-catchment-src",
-              paint: { "fill-color": "#16a34a", "fill-opacity": 0.14 }
+            const btnSummer = document.getElementById("btn-summer");
+            const btnWinter = document.getElementById("btn-winter");
+            btnSummer.addEventListener("click", () => {
+              activeSeason = "summer";
+              btnSummer.classList.add("active");
+              btnWinter.classList.remove("active");
+              if (analysisCache.summer) applyAnalysis(analysisCache.summer);
             });
-            map.addLayer({
-              id: "recommended-catchment-line",
-              type: "line",
-              source: "recommended-catchment-src",
-              paint: { "line-color": "#15803d", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.7 }
-            });
-            map.addLayer({
-              id: "underserved-clusters",
-              type: "circle",
-              source: "underserved-src",
-              filter: ["has", "point_count"],
-              paint: {
-                "circle-color": ["step", ["get", "point_count"], "#fb923c", 25, "#f97316", 100, "#ea580c"],
-                "circle-radius": ["step", ["get", "point_count"], 16, 25, 22, 100, 28],
-                "circle-stroke-width": 2,
-                "circle-stroke-color": "#fff"
+            btnWinter.addEventListener("click", async () => {
+              activeSeason = "winter";
+              btnWinter.classList.add("active");
+              btnSummer.classList.remove("active");
+              if (!analysisCache.winter) {
+                try {
+                  const wRes = await fetch("data/analysis_winter.geojson");
+                  if (wRes.ok) analysisCache.winter = await wRes.json();
+                } catch (_e) {}
+              }
+              if (activeSeason !== "winter") return;
+              if (analysisCache.winter) {
+                applyAnalysis(analysisCache.winter);
+              } else {
+                activeSeason = "summer";
+                btnSummer.classList.add("active");
+                btnWinter.classList.remove("active");
+                statusEl.textContent = "Winter dataset not generated yet (run: analyze --season winter).";
               }
             });
-            map.addLayer({
-              id: "underserved-cluster-count",
-              type: "symbol",
-              source: "underserved-src",
-              filter: ["has", "point_count"],
-              layout: {
-                "text-field": ["get", "point_count_abbreviated"],
-                "text-size": 12
-              },
-              paint: { "text-color": "#ffffff" }
-            });
-            map.addLayer({
-              id: "underserved",
-              type: "circle",
-              source: "underserved-src",
-              filter: ["!", ["has", "point_count"]],
-              paint: { "circle-color": "#f97316", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
-            });
-            map.addLayer({
-              id: "recommended",
-              type: "circle",
-              source: "recommended-src",
-              paint: { "circle-color": "#16a34a", "circle-radius": 9, "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" }
-            });
-
-            map.on("click", "underserved-clusters", (e) => {
-              const feature = e.features?.[0];
-              if (!feature) return;
-              const clusterId = feature.properties.cluster_id;
-              map.getSource("underserved-src").getClusterExpansionZoom(clusterId, (err, zoom) => {
-                if (err) return;
-                map.easeTo({ center: feature.geometry.coordinates, zoom });
-              });
-            });
-            for (const layerId of ["underserved-clusters", "underserved", "recommended"]) {
-              map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
-              map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
-            }
           }
         } catch (_err) {
           // Optional overlay; silently skip if analysis.geojson has not been generated yet.

@@ -102,6 +102,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--coverage-radius-km", type=float, default=5.0, help="Candidate site coverage radius."
     )
     analyze_parser.add_argument(
+        "--season",
+        choices=["summer", "winter"],
+        default="summer",
+        help="Season friction profile ('summer' or 'winter' High Atlas snow/pista mode).",
+    )
+    analyze_parser.add_argument(
         "--out",
         type=Path,
         default=Path("web/data/analysis.geojson"),
@@ -185,6 +191,7 @@ def main(
             k=args.k,
             max_minutes=args.max_minutes,
             coverage_radius_km=args.coverage_radius_km,
+            season=args.season,
         )
         written = _write_geojson(args.out, result)
         print(f"Wrote {written}")

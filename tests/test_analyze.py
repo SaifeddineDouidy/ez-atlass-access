@@ -120,3 +120,32 @@ def test_analyze_region_emits_strict_json_when_no_facilities_exist() -> None:
     assert len(underserved) == 3
     assert underserved[0]["properties"]["distance_km"] is None
     assert underserved[0]["properties"]["travel_minutes"] is None
+
+
+def test_cli_analyze_supports_winter_season(tmp_path: Path) -> None:
+    osm_path = tmp_path / "al_haouz.geojson"
+    settlements_path = tmp_path / "settlements.geojson"
+    out_path = tmp_path / "analysis_winter.geojson"
+    osm_path.write_text(json.dumps(_sample_osm_geojson()), encoding="utf-8")
+    settlements_path.write_text(json.dumps(_sample_settlements_geojson()), encoding="utf-8")
+
+    code = main(
+        [
+            "analyze",
+            "--osm",
+            str(osm_path),
+            "--settlements",
+            str(settlements_path),
+            "--season",
+            "winter",
+            "--out",
+            str(out_path),
+        ]
+    )
+    assert code == 0
+    written = json.loads(out_path.read_text(encoding="utf-8"))
+    underserved = [
+        f for f in written["features"] if f["properties"]["category"] == "underserved_douar"
+    ]
+    assert underserved
+    assert all(f["properties"]["season"] == "winter" for f in underserved)

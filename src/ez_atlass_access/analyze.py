@@ -68,12 +68,18 @@ def analyze_region(
     k: int = 3,
     max_minutes: float = 45.0,
     coverage_radius_km: float = 5.0,
+    season: str = "summer",
 ) -> dict[str, Any]:
     """Run access-gap scoring and buildable site selection from GeoJSON inputs."""
     facilities = _extract_point_records(osm_geojson, category=category)
     settlement_records = _extract_point_records(settlements)
 
-    scored = score_settlement_access(settlement_records, facilities, max_minutes=max_minutes)
+    scored = score_settlement_access(
+        settlement_records,
+        facilities,
+        max_minutes=max_minutes,
+        season=season,
+    )
     underserved = [item for item in scored if item["underserved"]]
     recommended = select_optimal_sites(underserved, k=k, coverage_radius_km=coverage_radius_km)
 

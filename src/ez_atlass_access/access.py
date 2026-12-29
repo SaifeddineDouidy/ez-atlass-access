@@ -6,6 +6,10 @@ from typing import Any
 EARTH_RADIUS_KM = 6371.0088
 DEFAULT_MAX_SLOPE_DEG = 15.0
 DEFAULT_MIN_OUED_DISTANCE_M = 50.0
+VALID_SEASONS = ("summer", "winter")
+WINTER_TERRAIN_FACTOR = 1.85
+WINTER_SNOWLINE_ELEVATION_M = 1800.0
+WINTER_SNOW_MULTIPLIER = 1.35
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -17,25 +21,47 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_KM * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def _is_snow_risk(settlement: dict[str, Any], season: str) -> bool:
+    if season != "winter":
+        return False
+    elev = settlement.get("elevation_m")
+    return (
+        not isinstance(elev, bool)
+        and isinstance(elev, (int, float))
+        and math.isfinite(elev)
+        and float(elev) >= WINTER_SNOWLINE_ELEVATION_M
+    )
+
+
 def score_settlement_access(
     settlements: list[dict[str, Any]],
     facilities: list[dict[str, Any]],
     max_minutes: float = 45.0,
     walk_kmh: float = 4.0,
     terrain_factor: float = 1.35,
+    season: str = "summer",
 ) -> list[dict[str, Any]]:
     """Score each settlement by terrain-adjusted walking time to its nearest facility.
 
     terrain_factor > 1.0 accounts for High Atlas mountain slope and path winding
-    relative to straight-line Haversine distance.
+    relative to straight-line Haversine distance. In winter mode (Nov-Mar),
+    unpaved pista friction rises (1.85x) and douars at/above the 1,800m snowline
+    incur an additional 1.35x snow-cover penalty (see ADR-0003).
     """
     if walk_kmh <= 0:
         raise ValueError("walk_kmh must be positive")
     if terrain_factor <= 0:
         raise ValueError("terrain_factor must be positive")
+    if season not in VALID_SEASONS:
+        raise ValueError(f"season must be one of {VALID_SEASONS}")
+
+    base_factor = (
+        WINTER_TERRAIN_FACTOR if (season == "winter" and terrain_factor == 1.35) else terrain_factor
+    )
 
     scored: list[dict[str, Any]] = []
     for settlement in settlements:
+        snow_risk = _is_snow_risk(settlement, season)
         if not facilities:
             scored.append(
                 {
@@ -44,6 +70,8 @@ def score_settlement_access(
                     "distance_km": math.inf,
                     "travel_minutes": math.inf,
                     "underserved": True,
+                    "season": season,
+                    "winter_snow_risk": snow_risk,
                 }
             )
             continue
@@ -61,7 +89,8 @@ def score_settlement_access(
                 min_dist = dist
                 nearest_id = facility.get("id")
 
-        travel_minutes = (min_dist * terrain_factor / walk_kmh) * 60.0
+        effective_factor = base_factor * (WINTER_SNOW_MULTIPLIER if snow_risk else 1.0)
+        travel_minutes = (min_dist * effective_factor / walk_kmh) * 60.0
         scored.append(
             {
                 **settlement,
@@ -69,6 +98,8 @@ def score_settlement_access(
                 "distance_km": round(min_dist, 3),
                 "travel_minutes": round(travel_minutes, 1),
                 "underserved": travel_minutes > max_minutes,
+                "season": season,
+                "winter_snow_risk": snow_risk,
             }
         )
     return scored
