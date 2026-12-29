@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="web/assets/e2a-logo-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="web/assets/e2a-logo.png" />
-    <img src="web/assets/e2a-logo.png" alt="E2A" width="320" />
+    <img src="web/assets/e2a-logo.png" alt="E2A" width="380" />
   </picture>
 </p>
 
