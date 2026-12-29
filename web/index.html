@@ -1,59 +1,96 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>E2A — Al Haouz Rural Infrastructure Map</title>
+  <title>E2A — Easy Access Atlas | Al Haouz Rural Infrastructure Map</title>
+  <meta name="description" content="Open-source AI & satellite map revealing rural school, clinic, and winter isolation gaps in Morocco's High Atlas (Al Haouz)." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="E2A — Easy Access Atlas (Al Haouz, Morocco)" />
+  <meta property="og:description" content="1,094+ rural douars > 45 min walk from schools & clinics. Explore Summer vs. Winter isolation and AI-selected buildable sites." />
+  <meta property="og:image" content="https://saifeddinedouidy.github.io/ez-atlass-access/assets/e2a-logo.png" />
+  <meta property="og:url" content="https://saifeddinedouidy.github.io/ez-atlass-access/" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="assets/e2a-logo.png" />
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #0f172a; }
     #map { position: absolute; inset: 0; }
+    #mobile-toggle {
+      position: absolute; top: 12px; left: 12px; z-index: 20;
+      display: none; align-items: center; gap: 6px;
+      background: #0f172a; color: #fff; border: none; border-radius: 10px;
+      padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+    }
+    html[dir="rtl"] #mobile-toggle { left: auto; right: 12px; }
     #panel {
-      position: absolute; top: 12px; left: 12px; z-index: 10;
-      background: rgba(255, 255, 255, 0.96); padding: 14px 16px;
-      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.16);
-      max-width: 300px; max-height: calc(100vh - 24px); overflow-y: auto;
+      position: absolute; top: 12px; left: 12px; z-index: 15;
+      background: rgba(255, 255, 255, 0.97); padding: 14px 16px;
+      border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.16);
+      width: 316px; max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 24px); overflow-y: auto;
       font-size: 13px; line-height: 1.4;
     }
-    .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-    .brand-logo { height: 34px; width: auto; border-radius: 6px; }
+    html[dir="rtl"] #panel { left: auto; right: 12px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .brand-row { display: flex; align-items: center; gap: 8px; }
+    .brand-logo { height: 32px; width: auto; border-radius: 6px; }
     #panel h1 { margin: 0; font-size: 15px; }
-    #panel p { margin: 0 0 10px; color: #475569; font-size: 12px; }
-    .season-bar {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
+    .lang-bar { display: flex; gap: 3px; }
+    .lang-btn {
+      border: 1px solid #cbd5e1; background: #fff; color: #475569;
+      border-radius: 6px; padding: 3px 6px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .season-btn {
+    .lang-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    #subtitle { margin: 0 0 10px; color: #475569; font-size: 12px; }
+    .search-wrap { position: relative; margin-bottom: 10px; }
+    #search-input {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 12px; outline: none;
+    }
+    #search-input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    #search-results {
+      position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px;
+      margin-top: 4px; box-shadow: 0 6px 18px rgba(0,0,0,0.14);
+      display: none; max-height: 180px; overflow-y: auto;
+    }
+    .search-item {
+      display: block; width: 100%; text-align: inherit; background: none; border: none;
+      padding: 7px 10px; font-size: 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9;
+    }
+    .search-item:hover { background: #f8fafc; }
+    .toggle-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .pill-btn {
       border: 1px solid #cbd5e1; background: #fff; color: #334155;
-      border-radius: 8px; padding: 6px 8px; font-size: 12px; font-weight: 600;
-      cursor: pointer;
+      border-radius: 8px; padding: 7px 8px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .season-btn.active {
-      background: #0f172a; color: #fff; border-color: #0f172a;
-    }
-    .season-btn.winter.active {
-      background: #1d4ed8; color: #fff; border-color: #1d4ed8;
-    }
-    .stats-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
-    }
-    .stat-card {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px;
-    }
+    .pill-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .pill-btn.winter.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .stat-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 8px; }
     .stat-val { font-size: 15px; font-weight: 700; color: #0f172a; }
     .stat-lbl { font-size: 10px; color: #64748b; }
+    .action-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .action-btn {
+      border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b;
+      border-radius: 8px; padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .action-btn:hover { background: #e2e8f0; }
     .section-title {
       font-size: 11px; font-weight: 700; text-transform: uppercase;
       letter-spacing: 0.04em; color: #64748b; margin: 10px 0 6px;
     }
     .site-btn {
       display: flex; justify-content: space-between; align-items: center;
-      width: 100%; text-align: left; background: #f0fdf4; border: 1px solid #bbf7d0;
-      border-radius: 7px; padding: 6px 8px; margin: 4px 0; cursor: pointer;
+      width: 100%; text-align: inherit; background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 7px; padding: 7px 8px; margin: 4px 0; cursor: pointer;
       font-size: 12px; color: #14532d;
     }
     .site-btn:hover { background: #dcfce7; }
-    .site-pop { font-weight: 700; font-size: 11px; color: #15803d; white-space: nowrap; margin-left: 6px; }
+    .site-pop { font-weight: 700; font-size: 11px; color: #15803d; white-space: nowrap; margin-inline-start: 6px; }
     .layer-toggle { display: flex; align-items: center; gap: 8px; margin: 5px 0; cursor: pointer; }
     .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
     .swatch.round { border-radius: 50%; }
@@ -65,51 +102,217 @@
     #footer-link { margin-top: 6px; font-size: 11px; }
     #footer-link a { color: #2563eb; text-decoration: none; font-weight: 500; }
     #footer-link a:hover { text-decoration: underline; }
+    @media (max-width: 640px) {
+      #mobile-toggle { display: inline-flex; }
+      #panel { top: 56px; max-height: calc(100vh - 68px); }
+      #panel.collapsed { display: none; }
+    }
   </style>
 </head>
 <body>
   <div id="map"></div>
-  <div id="panel">
-    <div class="brand-row">
-      <img src="assets/e2a-logo.png" alt="E2A" class="brand-logo" />
-      <h1>Al Haouz</h1>
+  <button type="button" id="mobile-toggle" aria-expanded="false" aria-controls="panel">E2A Panel</button>
+  <div id="panel" role="region" aria-label="E2A Controls">
+    <div class="top-bar">
+      <div class="brand-row">
+        <img src="assets/e2a-logo.png" alt="E2A" class="brand-logo" />
+        <h1 data-i18n="title">Al Haouz</h1>
+      </div>
+      <div class="lang-bar" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" data-lang="fr">FR</button>
+        <button type="button" class="lang-btn" data-lang="ar">عربي</button>
+      </div>
     </div>
-    <p>Open-source rural access map built with free AI &amp; satellite data. Flip seasons to see High Atlas winter isolation.</p>
-    <div class="season-bar" role="group" aria-label="Service category">
-      <button type="button" class="season-btn active" id="btn-school">Schools</button>
-      <button type="button" class="season-btn" id="btn-clinic">Clinics</button>
+    <p id="subtitle" data-i18n="subtitle">Open-source AI &amp; satellite map of High Atlas rural access gaps. Flip seasons or search your douar.</p>
+
+    <div class="search-wrap">
+      <input type="search" id="search-input" autocomplete="off" placeholder="Search a douar (e.g. Fadet, Amarzgane)..." />
+      <div id="search-results"></div>
     </div>
-    <div class="season-bar" role="group" aria-label="Season mode">
-      <button type="button" class="season-btn active" id="btn-summer">Summer</button>
-      <button type="button" class="season-btn winter" id="btn-winter">Winter (Nov-Mar)</button>
+
+    <div class="toggle-bar" role="group" aria-label="Service category">
+      <button type="button" class="pill-btn active" id="btn-school" data-i18n="schools">Schools</button>
+      <button type="button" class="pill-btn" id="btn-clinic" data-i18n="clinics">Clinics</button>
     </div>
+    <div class="toggle-bar" role="group" aria-label="Season mode">
+      <button type="button" class="pill-btn active" id="btn-summer" data-i18n="summer">Summer</button>
+      <button type="button" class="pill-btn winter" id="btn-winter" data-i18n="winter">Winter (Nov-Mar)</button>
+    </div>
+
     <div class="stats-grid">
-      <div class="stat-card"><div class="stat-val" id="stat-underserved">—</div><div class="stat-lbl">Douars &gt; 45 min walk</div></div>
-      <div class="stat-card"><div class="stat-val" id="stat-reach">—</div><div class="stat-lbl">People reached (top 5)</div></div>
-      <div class="stat-card"><div class="stat-val" id="stat-pista-pct">—</div><div class="stat-lbl">Unpaved pistas</div></div>
-      <div class="stat-card"><div class="stat-val" id="stat-facilities">—</div><div class="stat-lbl">Schools &amp; clinics</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-underserved">—</div><div class="stat-lbl" data-i18n="statUnderserved">Douars &gt; 45 min walk</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-reach">—</div><div class="stat-lbl" data-i18n="statReach">People reached (top 5)</div></div>
     </div>
+
+    <div class="action-bar">
+      <button type="button" class="action-btn" id="btn-share" data-i18n="shareBtn">Copy Share Link</button>
+      <button type="button" class="action-btn" id="btn-csv" data-i18n="csvBtn">Download CSV</button>
+    </div>
+
     <div id="top-sites-wrap" style="display:none">
-      <div class="section-title">Top Recommended Sites (Click to Fly)</div>
+      <div class="section-title" data-i18n="topSites">Top Recommended Sites (Click to Fly)</div>
       <div id="top-sites-list"></div>
     </div>
-    <div class="section-title">Analysis Layers (Default)</div>
-    <label class="layer-toggle"><input type="checkbox" data-layer="underserved-group" checked /><span class="swatch round" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="recommended-group" checked /><span class="swatch round" style="background:#16a34a"></span>Recommended Sites &amp; 5km Reach (<span id="count-recommended_site">0</span>)</label>
-    <div class="section-title">Infrastructure Context (Optional)</div>
-    <label class="layer-toggle"><input type="checkbox" data-layer="schools" /><span class="swatch round" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" /><span class="swatch round" style="background:#dc2626"></span>Clinics &amp; Hospitals (<span id="count-clinic">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="pistas" /><span class="swatch" style="background:#d97706"></span>Unpaved Pistas (<span id="count-pista">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="roads" /><span class="swatch" style="background:#475569"></span>Paved Roads (<span id="count-road">0</span>)</label>
-    <div class="how-it-works">
-      <strong>How it works:</strong> OSM + Google Open Buildings AI &rarr; 30m Copernicus DEM slope filter (&le;15&deg;) &rarr; greedy max-coverage site placement.
+
+    <div class="section-title" data-i18n="analysisLayers">Analysis Layers (Default)</div>
+    <label class="layer-toggle"><input type="checkbox" data-layer="underserved-group" checked /><span class="swatch round" style="background:#f97316"></span><span data-i18n="layerUnderserved">Underserved Douars</span> (<span id="count-underserved_douar">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="recommended-group" checked /><span class="swatch round" style="background:#16a34a"></span><span data-i18n="layerRecommended">Recommended Sites &amp; 5km Reach</span> (<span id="count-recommended_site">0</span>)</label>
+
+    <div class="section-title" data-i18n="infraLayers">OSM Infrastructure (Lazy-Loaded)</div>
+    <label class="layer-toggle"><input type="checkbox" data-layer="schools" /><span class="swatch round" style="background:#2563eb"></span><span data-i18n="schools">Schools</span> (<span id="count-school">—</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" /><span class="swatch round" style="background:#dc2626"></span><span data-i18n="clinics">Clinics</span> (<span id="count-clinic">—</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="pistas" /><span class="swatch" style="background:#d97706"></span><span data-i18n="pistas">Unpaved Pistas</span> (<span id="count-pista">—</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="roads" /><span class="swatch" style="background:#475569"></span><span data-i18n="roads">Paved Roads</span> (<span id="count-road">—</span>)</label>
+
+    <div class="how-it-works" data-i18n="howItWorks">
+      OSM + Google Open Buildings AI &rarr; 30m DEM slope filter (&le;15&deg;) + Sentinel-2 NDSI winter snow &rarr; max-coverage site placement.
     </div>
-    <div id="status">Loading Al Haouz layers…</div>
-    <div id="footer-link"><a href="https://github.com/SaifeddineDouidy/ez-atlass-access" target="_blank" rel="noopener">Open-source on GitHub — add your province &rarr;</a></div>
+    <div id="status" aria-live="polite">Loading Al Haouz analysis…</div>
+    <div id="footer-link"><a href="https://github.com/SaifeddineDouidy/ez-atlass-access" target="_blank" rel="noopener noreferrer" data-i18n="githubLink">Open-source on GitHub — add your province &rarr;</a></div>
   </div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
+    const I18N = {
+      en: {
+        dir: "ltr",
+        title: "Al Haouz",
+        subtitle: "Open-source AI & satellite map of High Atlas rural access gaps. Flip seasons or search your douar.",
+        searchPlaceholder: "Search a douar (e.g. Fadet, Amarzgane)...",
+        schools: "Schools",
+        clinics: "Clinics",
+        summer: "Summer",
+        winter: "Winter (Nov-Mar)",
+        statUnderserved: "Douars > 45 min walk",
+        statReach: "People reached (top 5)",
+        shareBtn: "Copy Share Link",
+        copiedBtn: "Link Copied!",
+        csvBtn: "Download CSV",
+        topSites: "Top Recommended Sites (Click to Fly)",
+        analysisLayers: "Analysis Layers (Default)",
+        layerUnderserved: "Underserved Douars",
+        layerRecommended: "Recommended Sites & 5km Reach",
+        infraLayers: "OSM Infrastructure (Lazy-Loaded)",
+        pistas: "Unpaved Pistas",
+        roads: "Paved Roads",
+        howItWorks: "OSM + Google Open Buildings AI -> 30m DEM slope filter (<=15 deg) + Sentinel-2 winter snow -> max-coverage placement.",
+        githubLink: "Open-source on GitHub — add your province ->",
+        mobileShow: "E2A Menu",
+        mobileHide: "Hide Map Panel",
+        recLabel: "Recommended buildable site",
+        undLabel: "Underserved douar",
+        ready: "Loaded Al Haouz analysis.",
+      },
+      fr: {
+        dir: "ltr",
+        title: "Al Haouz",
+        subtitle: "Carte open-source IA & satellite des zones rurales isolées du Haut Atlas. Comparez été/hiver ou cherchez un douar.",
+        searchPlaceholder: "Chercher un douar (ex. Fadet, Amarzgane)...",
+        schools: "Écoles",
+        clinics: "Dispensaires",
+        summer: "Été",
+        winter: "Hiver (Nov-Mars)",
+        statUnderserved: "Douars à > 45 min à pied",
+        statReach: "Habitants couverts (top 5)",
+        shareBtn: "Copier le lien",
+        copiedBtn: "Lien copié !",
+        csvBtn: "Exporter CSV",
+        topSites: "Top 5 sites recommandés (cliquer)",
+        analysisLayers: "Couches d'analyse (par défaut)",
+        layerUnderserved: "Douars isolés",
+        layerRecommended: "Sites recommandés (rayon 5 km)",
+        infraLayers: "Infrastructure OSM (à la demande)",
+        pistas: "Pistes non goudronnées",
+        roads: "Routes goudronnées",
+        howItWorks: "OSM + Google Open Buildings IA -> pente DEM 30m (<=15°) + neige Sentinel-2 -> placement optimal.",
+        githubLink: "Code open-source sur GitHub — ajoutez votre province ->",
+        mobileShow: "Menu E2A",
+        mobileHide: "Masquer le panneau",
+        recLabel: "Site constructible recommandé",
+        undLabel: "Douar mal desservi",
+        ready: "Analyse Al Haouz chargée.",
+      },
+      ar: {
+        dir: "rtl",
+        title: "الحوز",
+        subtitle: "خريطة مفتوحة المصدر بالذكاء الاصطناعي والأقمار الصناعية لرصد العزلة القروية في الأطلس الكبير.",
+        searchPlaceholder: "ابحث عن دوار (مثل Fadet أو Amarzgane)...",
+        schools: "المدارس",
+        clinics: "المستوصفات",
+        summer: "الصيف",
+        winter: "الشتاء (نونبر-مارس)",
+        statUnderserved: "دواوير تبعد > 45 دقيقة مشياً",
+        statReach: "السكان المستفيدون (أهم 5)",
+        shareBtn: "نسخ رابط المشاركة",
+        copiedBtn: "تم نسخ الرابط!",
+        csvBtn: "تحميل CSV",
+        topSites: "أفضل 5 مواقع مقترحة (انقر للانتقال)",
+        analysisLayers: "طبقات التحليل (افتراضية)",
+        layerUnderserved: "دواوير معزولة",
+        layerRecommended: "مواقع مقترحة (نطاق 5 كم)",
+        infraLayers: "البنية التحتية OSM (عند الطلب)",
+        pistas: "مسالك غير معبدة",
+        roads: "طرق معبدة",
+        howItWorks: "بيانات OSM + مباني Google AI + تضاريس 30م (انحدار <=15°) + ثلوج Sentinel-2.",
+        githubLink: "المشروع مفتوح المصدر على GitHub — أضف إقليمك",
+        mobileShow: "القائمة E2A",
+        mobileHide: "إخفاء القائمة",
+        recLabel: "موقع مقترح قابل للبناء",
+        undLabel: "دوار معزول",
+        ready: "تم تحميل تحليل إقليم الحوز.",
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const hasOwn = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+    const rawLang = params.get("lang");
+    let activeLang = rawLang && hasOwn(I18N, rawLang) ? rawLang : "en";
+    let activeCategory = params.get("service") === "clinic" ? "clinic" : "school";
+    let activeSeason = params.get("season") === "winter" ? "winter" : "summer";
+    const rawLat = params.get("lat");
+    const rawLon = params.get("lon");
+    const initLat = rawLat !== null && rawLat.trim() !== "" ? Number(rawLat) : NaN;
+    const initLon = rawLon !== null && rawLon.trim() !== "" ? Number(rawLon) : NaN;
+    const initZoom = Number(params.get("z"));
+    const validCoords =
+      Number.isFinite(initLat) && initLat >= -90 && initLat <= 90 &&
+      Number.isFinite(initLon) && initLon >= -180 && initLon <= 180;
+    const startCenter = validCoords ? [initLon, initLat] : [-7.80, 31.25];
+    const startZoom = Number.isFinite(initZoom) && initZoom >= 5 && initZoom <= 18 ? initZoom : 9.5;
+
+    const panelEl = document.getElementById("panel");
+    const mobileToggle = document.getElementById("mobile-toggle");
+    if (window.innerWidth <= 640) {
+      panelEl.classList.add("collapsed");
+    }
+
+    function applyLang(lang) {
+      activeLang = lang && hasOwn(I18N, lang) ? lang : "en";
+      const t = I18N[activeLang];
+      document.documentElement.lang = activeLang;
+      document.documentElement.dir = t.dir;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        if (t[key]) el.textContent = t[key];
+      });
+      document.getElementById("search-input").placeholder = t.searchPlaceholder;
+      document.querySelectorAll(".lang-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.lang === activeLang);
+      });
+      mobileToggle.textContent = panelEl.classList.contains("collapsed") ? t.mobileShow : t.mobileHide;
+    }
+
+    mobileToggle.addEventListener("click", () => {
+      const collapsed = panelEl.classList.toggle("collapsed");
+      mobileToggle.setAttribute("aria-expanded", String(!collapsed));
+      mobileToggle.textContent = collapsed ? I18N[activeLang].mobileShow : I18N[activeLang].mobileHide;
+    });
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyLang(btn.dataset.lang));
+    });
+    applyLang(activeLang);
+
     const map = new maplibregl.Map({
       container: "map",
       style: {
@@ -125,9 +328,10 @@
         },
         layers: [{ id: "basemap", type: "raster", source: "basemap" }]
       },
-      center: [-7.80, 31.25],
-      zoom: 9.5
+      center: startCenter,
+      zoom: startZoom
     });
+    map.addControl(new maplibregl.NavigationControl(), "bottom-right");
 
     function makeCirclePolygon(lon, lat, radiusKm, steps = 48) {
       const coords = [];
@@ -140,366 +344,392 @@
       return { type: "Polygon", coordinates: [coords] };
     }
 
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    function escapeCsv(val) {
+      if (val === null || val === undefined) return "";
+      let s = String(val);
+      if (typeof val !== "number" && /^[=+\-@\t\r]/.test(s)) {
+        s = "'" + s;
+      }
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
 
     map.on("load", async () => {
       const statusEl = document.getElementById("status");
-      try {
-        const res = await fetch("data/al_haouz.geojson");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+      let activePopup = null;
+      let currentAnalysis = null;
+      let osmLoaded = false;
+      let osmLoadingPromise = null;
 
-        const counts = { school: 0, clinic: 0, pista: 0, road: 0 };
-        for (const f of data.features || []) {
-          const cat = f.properties?.category;
-          if (cat in counts) counts[cat]++;
+      const showPopup = (lngLat, contentEl) => {
+        if (activePopup) activePopup.remove();
+        activePopup = new maplibregl.Popup().setLngLat(lngLat).setDOMContent(contentEl).addTo(map);
+      };
+
+      const buildFeaturePopup = (props, isRecommended) => {
+        const t = I18N[activeLang];
+        const container = document.createElement("div");
+        const strong = document.createElement("strong");
+        strong.textContent = props.name || props.candidate_id || "(Site)";
+        container.appendChild(strong);
+        const addLine = (text) => {
+          container.appendChild(document.createElement("br"));
+          container.appendChild(document.createTextNode(text));
+        };
+        addLine(isRecommended ? t.recLabel : t.undLabel);
+        if (props.unmapped_in_osm === true || props.unmapped_in_osm === "true") {
+          addLine("Source: AI satellite detection (missing from OSM)");
         }
-        for (const [k, v] of Object.entries(counts)) {
+        if (props.winter_snow_risk === true || props.winter_snow_risk === "true") {
+          const srcLabel = props.snow_source === "sentinel2_ndsi"
+            ? "Sentinel-2 NDSI observed"
+            : ">= 1,800 m elevation baseline";
+          addLine(`Winter snow risk (${srcLabel})`);
+        }
+        if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
+          addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
+        }
+        if (props.slope_deg !== undefined && props.slope_deg !== null) {
+          const slope = Number(props.slope_deg);
+          addLine(`Terrain slope: ${slope.toFixed(1)}° (${slope <= 15 ? "buildable" : "too steep"})`);
+        }
+        if (props.elevation_m !== undefined && props.elevation_m !== null) {
+          addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
+        }
+        if (props.covered_population !== undefined && props.covered_population !== null) {
+          addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
+        }
+        if (props.teachers_needed !== undefined && props.teachers_needed !== null) {
+          addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} classroom(s)`);
+        }
+        if (props.nurses_needed !== undefined && props.nurses_needed !== null) {
+          addLine(`Est. staffing: ${props.nurses_needed} nurse(s), ${props.doctors_needed || 0} doctor(s)`);
+        }
+        return container;
+      };
+
+      const ensureOsmLoaded = async () => {
+        if (osmLoaded) return true;
+        if (!osmLoadingPromise) {
+          statusEl.textContent = "Loading OSM infrastructure overlay…";
+          osmLoadingPromise = (async () => {
+            const res = await fetch("data/al_haouz.geojson");
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const counts = { school: 0, clinic: 0, pista: 0, road: 0 };
+            for (const f of data.features || []) {
+              const cat = f.properties?.category;
+              if (cat in counts) counts[cat]++;
+            }
+            for (const [k, v] of Object.entries(counts)) {
+              document.getElementById(`count-${k}`).textContent = v.toLocaleString();
+            }
+            map.addSource("al-haouz", { type: "geojson", data });
+            const beforeLayer = map.getLayer("recommended-catchment-fill") ? "recommended-catchment-fill" : undefined;
+            map.addLayer({ id: "roads", type: "line", source: "al-haouz", filter: ["==", ["get", "category"], "road"], layout: { visibility: "none" }, paint: { "line-color": "#475569", "line-width": 1.6, "line-opacity": 0.7 } }, beforeLayer);
+            map.addLayer({ id: "pistas", type: "line", source: "al-haouz", filter: ["==", ["get", "category"], "pista"], layout: { visibility: "none" }, paint: { "line-color": "#d97706", "line-width": 1.4, "line-dasharray": [2, 2], "line-opacity": 0.75 } }, beforeLayer);
+            map.addLayer({ id: "schools", type: "circle", source: "al-haouz", filter: ["==", ["get", "category"], "school"], layout: { visibility: "none" }, paint: { "circle-color": "#2563eb", "circle-radius": 5, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" } }, beforeLayer);
+            map.addLayer({ id: "clinics", type: "circle", source: "al-haouz", filter: ["==", ["get", "category"], "clinic"], layout: { visibility: "none" }, paint: { "circle-color": "#dc2626", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" } }, beforeLayer);
+            for (const id of ["schools", "clinics", "pistas", "roads"]) {
+              map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+              map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
+            }
+            osmLoaded = true;
+            statusEl.textContent = I18N[activeLang].ready;
+            return true;
+          })().catch((err) => {
+            osmLoadingPromise = null;
+            statusEl.textContent = `Could not load OSM layer (${err.message}).`;
+            return false;
+          });
+        }
+        return osmLoadingPromise;
+      };
+
+      const applyAnalysis = (analysis) => {
+        currentAnalysis = analysis;
+        const aCounts = { underserved_douar: 0, recommended_site: 0 };
+        const recFeatures = [];
+        const underservedFeatures = [];
+        for (const f of analysis.features || []) {
+          const cat = f.properties?.category;
+          if (cat in aCounts) aCounts[cat]++;
+          if (cat === "recommended_site") recFeatures.push(f);
+          if (cat === "underserved_douar") underservedFeatures.push(f);
+        }
+        for (const [k, v] of Object.entries(aCounts)) {
           document.getElementById(`count-${k}`).textContent = v.toLocaleString();
         }
-        const totalRoads = counts.road + counts.pista;
-        if (totalRoads > 0) {
-          document.getElementById("stat-pista-pct").textContent = `${Math.round((counts.pista / totalRoads) * 100)}%`;
-        }
-        document.getElementById("stat-facilities").textContent = (counts.school + counts.clinic).toLocaleString();
+        document.getElementById("stat-underserved").textContent = aCounts.underserved_douar.toLocaleString();
+        const totalReach = recFeatures.reduce((acc, f) => acc + Number(f.properties?.covered_population || 0), 0);
+        document.getElementById("stat-reach").textContent = `~${totalReach.toLocaleString()}`;
 
-        map.addSource("al-haouz", { type: "geojson", data });
+        const catchmentFeatures = recFeatures
+          .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
+          .map((f) => ({
+            type: "Feature",
+            geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], 5.0),
+            properties: f.properties || {},
+          }));
 
-        map.addLayer({
-          id: "roads",
-          type: "line",
-          source: "al-haouz",
-          filter: ["==", ["get", "category"], "road"],
-          layout: { visibility: "none" },
-          paint: { "line-color": "#475569", "line-width": 1.6, "line-opacity": 0.7 }
-        });
-        map.addLayer({
-          id: "pistas",
-          type: "line",
-          source: "al-haouz",
-          filter: ["==", ["get", "category"], "pista"],
-          layout: { visibility: "none" },
-          paint: { "line-color": "#d97706", "line-width": 1.4, "line-dasharray": [2, 2], "line-opacity": 0.75 }
-        });
-        map.addLayer({
-          id: "schools",
-          type: "circle",
-          source: "al-haouz",
-          filter: ["==", ["get", "category"], "school"],
-          layout: { visibility: "none" },
-          paint: { "circle-color": "#2563eb", "circle-radius": 5, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
-        });
-        map.addLayer({
-          id: "clinics",
-          type: "circle",
-          source: "al-haouz",
-          filter: ["==", ["get", "category"], "clinic"],
-          layout: { visibility: "none" },
-          paint: { "circle-color": "#dc2626", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
-        });
+        const uData = { type: "FeatureCollection", features: underservedFeatures };
+        const rData = { type: "FeatureCollection", features: recFeatures };
+        const cData = { type: "FeatureCollection", features: catchmentFeatures };
 
-        let activePopup = null;
-        const showPopup = (lngLat, contentEl) => {
-          if (activePopup) activePopup.remove();
-          activePopup = new maplibregl.Popup()
-            .setLngLat(lngLat)
-            .setDOMContent(contentEl)
-            .addTo(map);
-        };
-
-        for (const layerId of ["schools", "clinics", "pistas", "roads"]) {
-          map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
-          map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
-        }
-
-        map.on("click", (e) => {
-          const priorityLayers = ["recommended", "underserved", "clinics", "schools", "pistas", "roads"]
-            .filter((id) => map.getLayer(id));
-          const hits = map.queryRenderedFeatures(e.point, { layers: priorityLayers });
-          if (!hits.length) return;
-          const top = hits[0];
-          const layerId = top.layer.id;
-          const props = top.properties || {};
-          const container = document.createElement("div");
-          const strong = document.createElement("strong");
-          const addLine = (text) => {
-            container.appendChild(document.createElement("br"));
-            container.appendChild(document.createTextNode(text));
-          };
-
-          if (layerId === "recommended" || layerId === "underserved") {
-            strong.textContent = props.name || props.candidate_id || "(Site)";
-            container.appendChild(strong);
-            addLine(layerId === "recommended" ? "Recommended buildable site" : "Underserved douar");
-            if (props.unmapped_in_osm === true || props.unmapped_in_osm === "true") {
-              addLine("Source: AI satellite detection (missing from OSM)");
+        if (map.getSource("underserved-src")) {
+          map.getSource("underserved-src").setData(uData);
+          map.getSource("recommended-src").setData(rData);
+          map.getSource("recommended-catchment-src").setData(cData);
+        } else {
+          map.addSource("underserved-src", { type: "geojson", data: uData, cluster: true, clusterMaxZoom: 12, clusterRadius: 45 });
+          map.addSource("recommended-src", { type: "geojson", data: rData });
+          map.addSource("recommended-catchment-src", { type: "geojson", data: cData });
+          map.addLayer({ id: "recommended-catchment-fill", type: "fill", source: "recommended-catchment-src", paint: { "fill-color": "#16a34a", "fill-opacity": 0.14 } });
+          map.addLayer({ id: "recommended-catchment-line", type: "line", source: "recommended-catchment-src", paint: { "line-color": "#15803d", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.7 } });
+          map.addLayer({
+            id: "underserved-clusters", type: "circle", source: "underserved-src", filter: ["has", "point_count"],
+            paint: {
+              "circle-color": ["step", ["get", "point_count"], "#fb923c", 25, "#f97316", 100, "#ea580c"],
+              "circle-radius": ["step", ["get", "point_count"], 16, 25, 22, 100, 28],
+              "circle-stroke-width": 2, "circle-stroke-color": "#fff"
             }
-            if (props.winter_snow_risk === true || props.winter_snow_risk === "true") {
-              const srcLabel = props.snow_source === "sentinel2_ndsi"
-                ? "Sentinel-2 NDSI observed"
-                : ">= 1,800 m elevation baseline";
-              addLine(`Winter snow risk (${srcLabel})`);
-            }
-            if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
-              addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);
-            }
-            if (props.slope_deg !== undefined && props.slope_deg !== null) {
-              const slope = Number(props.slope_deg);
-              addLine(`Terrain slope: ${slope.toFixed(1)}° (${slope <= 15 ? "buildable" : "too steep"})`);
-            }
-            if (props.elevation_m !== undefined && props.elevation_m !== null) {
-              addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
-            }
-            if (props.covered_population !== undefined && props.covered_population !== null) {
-              addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
-            }
-            if (props.teachers_needed !== undefined && props.teachers_needed !== null) {
-              addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} classroom(s)`);
-            }
-            if (props.nurses_needed !== undefined && props.nurses_needed !== null) {
-              addLine(`Est. staffing: ${props.nurses_needed} nurse(s), ${props.doctors_needed || 0} doctor(s)`);
-            }
-          } else {
-            strong.textContent = props.name || "(Unnamed)";
-            container.appendChild(strong);
-            addLine(`Category: ${props.category ?? "unknown"}`);
-            addLine(`OSM ID: ${props.osm_id ?? "n/a"}`);
+          });
+          map.addLayer({
+            id: "underserved-cluster-count", type: "symbol", source: "underserved-src", filter: ["has", "point_count"],
+            layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 12 },
+            paint: { "text-color": "#ffffff" }
+          });
+          map.addLayer({ id: "underserved", type: "circle", source: "underserved-src", filter: ["!", ["has", "point_count"]], paint: { "circle-color": "#f97316", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" } });
+          map.addLayer({ id: "recommended", type: "circle", source: "recommended-src", paint: { "circle-color": "#16a34a", "circle-radius": 9, "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" } });
+          map.on("click", "underserved-clusters", async (e) => {
+            const feature = e.features?.[0];
+            if (!feature) return;
+            try {
+              const zoom = await map.getSource("underserved-src").getClusterExpansionZoom(feature.properties.cluster_id);
+              map.easeTo({ center: feature.geometry.coordinates, zoom });
+            } catch (_err) {}
+          });
+          for (const id of ["underserved-clusters", "underserved", "recommended"]) {
+            map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+            map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
           }
-          showPopup(e.lngLat, container);
-        });
+        }
 
-        const LAYER_GROUPS = {
-          "underserved-group": ["underserved-clusters", "underserved-cluster-count", "underserved"],
-          "recommended-group": ["recommended-catchment-fill", "recommended-catchment-line", "recommended"],
-        };
-        document.querySelectorAll("input[data-layer]").forEach((cb) => {
-          cb.addEventListener("change", () => {
-            const targets = LAYER_GROUPS[cb.dataset.layer] || [cb.dataset.layer];
-            for (const id of targets) {
-              if (map.getLayer(id)) {
-                map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none");
+        const wrap = document.getElementById("top-sites-wrap");
+        const list = document.getElementById("top-sites-list");
+        list.textContent = "";
+        wrap.style.display = recFeatures.length > 0 ? "block" : "none";
+        recFeatures.forEach((f, idx) => {
+          const props = f.properties || {};
+          const coords = f.geometry?.coordinates;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "site-btn";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = `${idx + 1}. ${props.name || props.candidate_id || "Site"}`;
+          const popSpan = document.createElement("span");
+          popSpan.className = "site-pop";
+          popSpan.textContent = `~${Number(props.covered_population || 0).toLocaleString()} ppl`;
+          btn.appendChild(nameSpan);
+          btn.appendChild(popSpan);
+          btn.addEventListener("click", () => {
+            if (Array.isArray(coords) && coords.length >= 2) {
+              map.flyTo({ center: coords, zoom: 12.5, duration: 900 });
+              showPopup(coords, buildFeaturePopup(props, true));
+              if (window.innerWidth <= 640) {
+                panelEl.classList.add("collapsed");
+                mobileToggle.setAttribute("aria-expanded", "false");
+                mobileToggle.textContent = I18N[activeLang].mobileShow;
               }
             }
           });
+          list.appendChild(btn);
         });
+        statusEl.textContent = I18N[activeLang].ready;
+      };
 
-        statusEl.textContent = `Loaded ${(data.features || []).length.toLocaleString()} features.`;
-
-        try {
-          const analysisRes = await fetch("data/analysis.geojson");
-          if (analysisRes.ok) {
-            const analysis = await analysisRes.json();
-            const applyAnalysis = (analysis) => {
-              const aCounts = { underserved_douar: 0, recommended_site: 0 };
-              const recFeatures = [];
-              const underservedFeatures = [];
-              for (const f of analysis.features || []) {
-                const cat = f.properties?.category;
-                if (cat in aCounts) aCounts[cat]++;
-                if (cat === "recommended_site") recFeatures.push(f);
-                if (cat === "underserved_douar") underservedFeatures.push(f);
-              }
-              for (const [k, v] of Object.entries(aCounts)) {
-                document.getElementById(`count-${k}`).textContent = v.toLocaleString();
-              }
-              document.getElementById("stat-underserved").textContent = aCounts.underserved_douar.toLocaleString();
-              const totalReach = recFeatures.reduce((acc, f) => acc + Number(f.properties?.covered_population || 0), 0);
-              document.getElementById("stat-reach").textContent = `~${totalReach.toLocaleString()}`;
-
-              const catchmentFeatures = recFeatures
-                .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
-                .map((f) => ({
-                  type: "Feature",
-                  geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], 5.0),
-                  properties: f.properties || {},
-                }));
-
-              const uData = { type: "FeatureCollection", features: underservedFeatures };
-              const rData = { type: "FeatureCollection", features: recFeatures };
-              const cData = { type: "FeatureCollection", features: catchmentFeatures };
-
-              if (map.getSource("underserved-src")) {
-                map.getSource("underserved-src").setData(uData);
-                map.getSource("recommended-src").setData(rData);
-                map.getSource("recommended-catchment-src").setData(cData);
-              } else {
-                map.addSource("underserved-src", {
-                  type: "geojson",
-                  data: uData,
-                  cluster: true,
-                  clusterMaxZoom: 12,
-                  clusterRadius: 45,
-                });
-                map.addSource("recommended-src", { type: "geojson", data: rData });
-                map.addSource("recommended-catchment-src", { type: "geojson", data: cData });
-                map.addLayer({
-                  id: "recommended-catchment-fill",
-                  type: "fill",
-                  source: "recommended-catchment-src",
-                  paint: { "fill-color": "#16a34a", "fill-opacity": 0.14 }
-                });
-                map.addLayer({
-                  id: "recommended-catchment-line",
-                  type: "line",
-                  source: "recommended-catchment-src",
-                  paint: { "line-color": "#15803d", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.7 }
-                });
-                map.addLayer({
-                  id: "underserved-clusters",
-                  type: "circle",
-                  source: "underserved-src",
-                  filter: ["has", "point_count"],
-                  paint: {
-                    "circle-color": ["step", ["get", "point_count"], "#fb923c", 25, "#f97316", 100, "#ea580c"],
-                    "circle-radius": ["step", ["get", "point_count"], 16, 25, 22, 100, 28],
-                    "circle-stroke-width": 2,
-                    "circle-stroke-color": "#fff"
-                  }
-                });
-                map.addLayer({
-                  id: "underserved-cluster-count",
-                  type: "symbol",
-                  source: "underserved-src",
-                  filter: ["has", "point_count"],
-                  layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 12 },
-                  paint: { "text-color": "#ffffff" }
-                });
-                map.addLayer({
-                  id: "underserved",
-                  type: "circle",
-                  source: "underserved-src",
-                  filter: ["!", ["has", "point_count"]],
-                  paint: { "circle-color": "#f97316", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
-                });
-                map.addLayer({
-                  id: "recommended",
-                  type: "circle",
-                  source: "recommended-src",
-                  paint: { "circle-color": "#16a34a", "circle-radius": 9, "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" }
-                });
-                map.on("click", "underserved-clusters", (e) => {
-                  const feature = e.features?.[0];
-                  if (!feature) return;
-                  const clusterId = feature.properties.cluster_id;
-                  map.getSource("underserved-src").getClusterExpansionZoom(clusterId, (err, zoom) => {
-                    if (err) return;
-                    map.easeTo({ center: feature.geometry.coordinates, zoom });
-                  });
-                });
-                for (const layerId of ["underserved-clusters", "underserved", "recommended"]) {
-                  map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
-                  map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
-                }
-              }
-
-              const wrap = document.getElementById("top-sites-wrap");
-              const list = document.getElementById("top-sites-list");
-              list.textContent = "";
-              wrap.style.display = recFeatures.length > 0 ? "block" : "none";
-              recFeatures.forEach((f, idx) => {
-                const props = f.properties || {};
-                const coords = f.geometry?.coordinates;
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "site-btn";
-                const nameSpan = document.createElement("span");
-                nameSpan.textContent = `${idx + 1}. ${props.name || props.candidate_id || "Site"}`;
-                const popSpan = document.createElement("span");
-                popSpan.className = "site-pop";
-                popSpan.textContent = `~${Number(props.covered_population || 0).toLocaleString()} ppl`;
-                btn.appendChild(nameSpan);
-                btn.appendChild(popSpan);
-                btn.addEventListener("click", () => {
-                  if (Array.isArray(coords) && coords.length >= 2) {
-                    map.flyTo({ center: coords, zoom: 12.5, duration: 900 });
-                    const container = document.createElement("div");
-                    const strong = document.createElement("strong");
-                    strong.textContent = props.name || props.candidate_id || "(Site)";
-                    container.appendChild(strong);
-                    const addLine = (text) => {
-                      container.appendChild(document.createElement("br"));
-                      container.appendChild(document.createTextNode(text));
-                    };
-                    addLine("Recommended buildable site");
-                    if (props.slope_deg !== undefined && props.slope_deg !== null) {
-                      const slope = Number(props.slope_deg);
-                      addLine(`Terrain slope: ${slope.toFixed(1)}° (${slope <= 15 ? "buildable" : "too steep"})`);
-                    }
-                    if (props.elevation_m !== undefined && props.elevation_m !== null) {
-                      addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
-                    }
-                    addLine(`Estimated reach: ~${Number(props.covered_population || 0).toLocaleString()} people`);
-                    if (props.teachers_needed !== undefined && props.teachers_needed !== null) {
-                      addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} classroom(s)`);
-                    }
-                    if (props.nurses_needed !== undefined && props.nurses_needed !== null) {
-                      addLine(`Est. staffing: ${props.nurses_needed} nurse(s), ${props.doctors_needed || 0} doctor(s)`);
-                    }
-                    showPopup(coords, container);
-                  }
-                });
-                list.appendChild(btn);
-              });
-            };
-
-            const DATASET_URLS = {
-              "school:summer": "data/analysis.geojson",
-              "school:winter": "data/analysis_winter.geojson",
-              "clinic:summer": "data/analysis_clinic.geojson",
-              "clinic:winter": "data/analysis_clinic_winter.geojson",
-            };
-            const analysisCache = { "school:summer": analysis };
-            let activeCategory = "school";
-            let activeSeason = "summer";
-            applyAnalysis(analysis);
-
-            const btnSchool = document.getElementById("btn-school");
-            const btnClinic = document.getElementById("btn-clinic");
-            const btnSummer = document.getElementById("btn-summer");
-            const btnWinter = document.getElementById("btn-winter");
-
-            const syncButtons = () => {
-              btnSchool.classList.toggle("active", activeCategory === "school");
-              btnClinic.classList.toggle("active", activeCategory === "clinic");
-              btnSummer.classList.toggle("active", activeSeason === "summer");
-              btnWinter.classList.toggle("active", activeSeason === "winter");
-            };
-
-            const switchDataset = async (nextCategory, nextSeason) => {
-              const prevCategory = activeCategory;
-              const prevSeason = activeSeason;
-              activeCategory = nextCategory;
-              activeSeason = nextSeason;
-              syncButtons();
-              const key = `${nextCategory}:${nextSeason}`;
-              if (!analysisCache[key]) {
-                try {
-                  const r = await fetch(DATASET_URLS[key]);
-                  if (r.ok) analysisCache[key] = await r.json();
-                } catch (_e) {}
-              }
-              if (activeCategory !== nextCategory || activeSeason !== nextSeason) return;
-              if (analysisCache[key]) {
-                applyAnalysis(analysisCache[key]);
-              } else {
-                activeCategory = prevCategory;
-                activeSeason = prevSeason;
-                syncButtons();
-                statusEl.textContent = `Dataset not generated yet for ${nextCategory} (${nextSeason}).`;
-              }
-            };
-
-            btnSchool.addEventListener("click", () => switchDataset("school", activeSeason));
-            btnClinic.addEventListener("click", () => switchDataset("clinic", activeSeason));
-            btnSummer.addEventListener("click", () => switchDataset(activeCategory, "summer"));
-            btnWinter.addEventListener("click", () => switchDataset(activeCategory, "winter"));
-          }
-        } catch (_err) {
-          // Optional overlay; silently skip if analysis.geojson has not been generated yet.
+      map.on("click", (e) => {
+        const priorityLayers = ["recommended", "underserved", "clinics", "schools", "pistas", "roads"]
+          .filter((id) => map.getLayer(id));
+        const hits = map.queryRenderedFeatures(e.point, { layers: priorityLayers });
+        if (!hits.length) return;
+        const top = hits[0];
+        const layerId = top.layer.id;
+        const props = top.properties || {};
+        if (layerId === "recommended" || layerId === "underserved") {
+          showPopup(e.lngLat, buildFeaturePopup(props, layerId === "recommended"));
+        } else {
+          const container = document.createElement("div");
+          const strong = document.createElement("strong");
+          strong.textContent = props.name || "(Unnamed)";
+          container.appendChild(strong);
+          container.appendChild(document.createElement("br"));
+          container.appendChild(document.createTextNode(`Category: ${props.category ?? "unknown"}`));
+          container.appendChild(document.createElement("br"));
+          container.appendChild(document.createTextNode(`OSM ID: ${props.osm_id ?? "n/a"}`));
+          showPopup(e.lngLat, container);
         }
-      } catch (err) {
-        statusEl.textContent = `No data yet (${err.message}). Run: uv run ez-atlass-access fetch`;
-      }
+      });
+
+      const LAYER_GROUPS = {
+        "underserved-group": ["underserved-clusters", "underserved-cluster-count", "underserved"],
+        "recommended-group": ["recommended-catchment-fill", "recommended-catchment-line", "recommended"],
+      };
+      const OSM_LAYERS = new Set(["schools", "clinics", "pistas", "roads"]);
+      document.querySelectorAll("input[data-layer]").forEach((cb) => {
+        cb.addEventListener("change", async () => {
+          if (OSM_LAYERS.has(cb.dataset.layer) && cb.checked && !osmLoaded) {
+            const ok = await ensureOsmLoaded();
+            if (!ok) {
+              cb.checked = false;
+              return;
+            }
+          }
+          const targets = LAYER_GROUPS[cb.dataset.layer] || [cb.dataset.layer];
+          for (const id of targets) {
+            if (map.getLayer(id)) {
+              map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none");
+            }
+          }
+        });
+      });
+
+      const DATASET_URLS = {
+        "school:summer": "data/analysis.geojson",
+        "school:winter": "data/analysis_winter.geojson",
+        "clinic:summer": "data/analysis_clinic.geojson",
+        "clinic:winter": "data/analysis_clinic_winter.geojson",
+      };
+      const analysisCache = {};
+      const btnSchool = document.getElementById("btn-school");
+      const btnClinic = document.getElementById("btn-clinic");
+      const btnSummer = document.getElementById("btn-summer");
+      const btnWinter = document.getElementById("btn-winter");
+
+      const syncButtons = () => {
+        btnSchool.classList.toggle("active", activeCategory === "school");
+        btnClinic.classList.toggle("active", activeCategory === "clinic");
+        btnSummer.classList.toggle("active", activeSeason === "summer");
+        btnWinter.classList.toggle("active", activeSeason === "winter");
+      };
+
+      const switchDataset = async (nextCategory, nextSeason) => {
+        const prevCategory = activeCategory;
+        const prevSeason = activeSeason;
+        activeCategory = nextCategory;
+        activeSeason = nextSeason;
+        syncButtons();
+        const key = `${nextCategory}:${nextSeason}`;
+        if (!analysisCache[key]) {
+          try {
+            const r = await fetch(DATASET_URLS[key]);
+            if (r.ok) analysisCache[key] = await r.json();
+          } catch (_e) {}
+        }
+        if (activeCategory !== nextCategory || activeSeason !== nextSeason) return;
+        if (analysisCache[key]) {
+          applyAnalysis(analysisCache[key]);
+        } else {
+          activeCategory = prevCategory;
+          activeSeason = prevSeason;
+          syncButtons();
+          statusEl.textContent = `Dataset not generated yet for ${nextCategory} (${nextSeason}).`;
+        }
+      };
+
+      btnSchool.addEventListener("click", () => switchDataset("school", activeSeason));
+      btnClinic.addEventListener("click", () => switchDataset("clinic", activeSeason));
+      btnSummer.addEventListener("click", () => switchDataset(activeCategory, "summer"));
+      btnWinter.addEventListener("click", () => switchDataset(activeCategory, "winter"));
+
+      // Village / Douar Search
+      const searchInput = document.getElementById("search-input");
+      const searchResults = document.getElementById("search-results");
+      searchInput.addEventListener("input", () => {
+        const q = searchInput.value.trim().toLowerCase();
+        searchResults.textContent = "";
+        if (q.length < 2 || !currentAnalysis) {
+          searchResults.style.display = "none";
+          return;
+        }
+        const matches = (currentAnalysis.features || [])
+          .filter((f) => String(f.properties?.name || "").toLowerCase().includes(q))
+          .slice(0, 6);
+        if (!matches.length) {
+          searchResults.style.display = "none";
+          return;
+        }
+        matches.forEach((f) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "search-item";
+          const props = f.properties || {};
+          item.textContent = `${props.name} (${props.category === "recommended_site" ? "Top Site" : "Douar"})`;
+          item.addEventListener("click", () => {
+            const coords = f.geometry?.coordinates;
+            if (Array.isArray(coords) && coords.length >= 2) {
+              map.flyTo({ center: coords, zoom: 13, duration: 900 });
+              showPopup(coords, buildFeaturePopup(props, props.category === "recommended_site"));
+              if (window.innerWidth <= 640) {
+                panelEl.classList.add("collapsed");
+                mobileToggle.setAttribute("aria-expanded", "false");
+                mobileToggle.textContent = I18N[activeLang].mobileShow;
+              }
+            }
+            searchResults.style.display = "none";
+            searchInput.value = props.name || "";
+          });
+          searchResults.appendChild(item);
+        });
+        searchResults.style.display = "block";
+      });
+
+      // Shareable deep-link URL
+      const shareBtn = document.getElementById("btn-share");
+      shareBtn.addEventListener("click", async () => {
+        const c = map.getCenter();
+        const url = new URL(window.location.href);
+        url.searchParams.set("service", activeCategory);
+        url.searchParams.set("season", activeSeason);
+        url.searchParams.set("lang", activeLang);
+        url.searchParams.set("lat", c.lat.toFixed(4));
+        url.searchParams.set("lon", c.lng.toFixed(4));
+        url.searchParams.set("z", map.getZoom().toFixed(1));
+        window.history.replaceState({}, "", url.toString());
+        try {
+          await navigator.clipboard.writeText(url.toString());
+          shareBtn.textContent = I18N[activeLang].copiedBtn;
+          setTimeout(() => { shareBtn.textContent = I18N[activeLang].shareBtn; }, 1800);
+        } catch (_e) {
+          statusEl.textContent = url.toString();
+        }
+      });
+
+      // One-click CSV export for journalists & NGOs
+      document.getElementById("btn-csv").addEventListener("click", () => {
+        if (!currentAnalysis) return;
+        const cols = [
+          "name", "category", "target_service", "season", "lat", "lon",
+          "population", "covered_population", "travel_minutes", "slope_deg",
+          "elevation_m", "winter_snow_risk", "teachers_needed", "nurses_needed", "doctors_needed"
+        ];
+        const rows = [cols.join(",")];
+        for (const f of currentAnalysis.features || []) {
+          const p = f.properties || {};
+          const coords = f.geometry?.coordinates || [null, null];
+          const row = { ...p, lon: coords[0], lat: coords[1] };
+          rows.push(cols.map((c) => escapeCsv(row[c])).join(","));
+        }
+        const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        const objUrl = URL.createObjectURL(blob);
+        a.href = objUrl;
+        a.download = `e2a_al_haouz_${activeCategory}_${activeSeason}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+      });
+
+      // Fast initial load (~500 KB, < 1.5s) — never blocks on 37 MB OSM roads!
+      await switchDataset(activeCategory, activeSeason);
     });
   </script>
 </body>
