@@ -14,8 +14,12 @@ Add a deterministic, transparent `--season` parameter (`"summer"` default, `"win
 | High-altitude snow multiplier | `1.0×` | `1.35×` (total `2.50×`) | Deep snow & blocked foot/mule tracks above 1,800 m; flags `winter_snow_risk = true`. |
 | Walking speed baseline | `4.0 km/h` | `4.0 km/h` | Kept constant so seasonal differences are isolated cleanly in the terrain multiplier. |
 
+## Sentinel-2 L2A NDSI Integration (Implemented)
+- `score_settlement_access(..., season="winter")` checks for satellite-observed `sentinel_ndsi` (`> 0.4`) or `snow_covered` first (`snow_source="sentinel2_ndsi"`), and automatically falls back to the `1,800 m` elevation snowline (`snow_source="elevation_baseline"`) when satellite data is absent.
+- `notebooks/al_haouz_sentinel2_winter_snow.ipynb` queries free winter **Sentinel-2 L2A** scenes over Al Haouz via Microsoft Planetary Computer STAC, computes `NDSI = (B03 - B11) / (B03 + B11)`, and exports `settlements_sentinel_snow.geojson`.
+
 ## Trade-offs & Future Upgrades
-- **Why deterministic first?** Zero external weather API dependencies, 100% reproducible in CI/GitHub Pages, and immediately understandable by citizens and planners.
+- **Why deterministic fallback?** Zero external weather API dependencies in CI/GitHub Pages, 100% reproducible, and seamlessly upgraded whenever Sentinel-2 NDSI observations are attached.
 - **How contributors can extend it (v0.3+):**
-  1. Replace the static `1,800 m` snowline with a live **Sentinel-2 NDSI snow-cover mask** (`(B03 - B11) / (B03 + B11) > 0.4`) or **Sentinel-1 SAR** cloud-penetrating blockage layer in `notebooks/`.
+  1. Add **Sentinel-1 SAR** cloud-penetrating radar backscatter/coherence for storm & landslide detection.
   2. Apply **Tobler's hiking function** over actual OSM road graphs (`GOSTnets` / `NetworkX`) instead of Haversine × seasonal multiplier.

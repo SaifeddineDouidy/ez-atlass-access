@@ -231,7 +231,10 @@
               addLine("Source: AI satellite detection (missing from OSM)");
             }
             if (props.winter_snow_risk === true || props.winter_snow_risk === "true") {
-              addLine("Winter snow risk (>= 1,800 m snowline)");
+              const srcLabel = props.snow_source === "sentinel2_ndsi"
+                ? "Sentinel-2 NDSI observed"
+                : ">= 1,800 m elevation baseline";
+              addLine(`Winter snow risk (${srcLabel})`);
             }
             if (props.travel_minutes !== undefined && props.travel_minutes !== null) {
               addLine(`Walk time: ~${Math.round(Number(props.travel_minutes))} min to nearest ${props.target_service || "service"}`);

@@ -150,3 +150,27 @@ def test_score_settlement_access_winter_mode_applies_snowline_and_terrain_penalt
 
     with pytest.raises(ValueError, match="season"):
         score_settlement_access(settlements, facilities, season="monsoon")
+
+
+def test_score_settlement_access_prioritizes_sentinel2_ndsi_over_elevation_baseline() -> None:
+    # Low-altitude douar (1200m) WITH observed Sentinel-2 snow (NDSI 0.62 > 0.4) -> snow risk True
+    # High-altitude douar (2200m) WITH clear Sentinel-2 observation (NDSI 0.10 <= 0.4) -> snow risk False
+    # High-altitude douar (2200m) WITHOUT Sentinel-2 data -> falls back to elevation baseline (True)
+    settlements = [
+        {"id": "low_snow", "lat": 31.2135, "lon": -7.910, "elevation_m": 1200.0, "sentinel_ndsi": 0.62},
+        {"id": "high_clear", "lat": 31.2135, "lon": -7.910, "elevation_m": 2200.0, "sentinel_ndsi": 0.10},
+        {"id": "high_fallback", "lat": 31.2135, "lon": -7.910, "elevation_m": 2200.0},
+    ]
+    facilities = [{"id": "s1", "lat": 31.2000, "lon": -7.910}]
+
+    winter = {s["id"]: s for s in score_settlement_access(settlements, facilities, season="winter")}
+
+    assert winter["low_snow"]["winter_snow_risk"] is True
+    assert winter["low_snow"]["snow_source"] == "sentinel2_ndsi"
+
+    assert winter["high_clear"]["winter_snow_risk"] is False
+    assert winter["high_clear"]["snow_source"] == "sentinel2_ndsi"
+    assert winter["low_snow"]["travel_minutes"] > winter["high_clear"]["travel_minutes"]
+
+    assert winter["high_fallback"]["winter_snow_risk"] is True
+    assert winter["high_fallback"]["snow_source"] == "elevation_baseline"

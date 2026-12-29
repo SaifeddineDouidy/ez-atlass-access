@@ -10,6 +10,7 @@ VALID_SEASONS = ("summer", "winter")
 WINTER_TERRAIN_FACTOR = 1.85
 WINTER_SNOWLINE_ELEVATION_M = 1800.0
 WINTER_SNOW_MULTIPLIER = 1.35
+SENTINEL2_NDSI_SNOW_THRESHOLD = 0.4
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -21,16 +22,23 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_KM * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def _is_snow_risk(settlement: dict[str, Any], season: str) -> bool:
+def _is_finite_number(value: Any) -> bool:
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+
+
+def _resolve_snow_risk(settlement: dict[str, Any], season: str) -> tuple[bool, str | None]:
     if season != "winter":
-        return False
+        return False, None
+    snow_flag = settlement.get("snow_covered")
+    if isinstance(snow_flag, bool):
+        return snow_flag, "sentinel2_ndsi"
+    ndsi = settlement.get("sentinel_ndsi")
+    if _is_finite_number(ndsi):
+        return float(ndsi) > SENTINEL2_NDSI_SNOW_THRESHOLD, "sentinel2_ndsi"
     elev = settlement.get("elevation_m")
-    return (
-        not isinstance(elev, bool)
-        and isinstance(elev, (int, float))
-        and math.isfinite(elev)
-        and float(elev) >= WINTER_SNOWLINE_ELEVATION_M
-    )
+    if _is_finite_number(elev):
+        return float(elev) >= WINTER_SNOWLINE_ELEVATION_M, "elevation_baseline"
+    return False, "elevation_baseline"
 
 
 def score_settlement_access(
@@ -61,7 +69,7 @@ def score_settlement_access(
 
     scored: list[dict[str, Any]] = []
     for settlement in settlements:
-        snow_risk = _is_snow_risk(settlement, season)
+        snow_risk, snow_source = _resolve_snow_risk(settlement, season)
         if not facilities:
             scored.append(
                 {
@@ -72,6 +80,7 @@ def score_settlement_access(
                     "underserved": True,
                     "season": season,
                     "winter_snow_risk": snow_risk,
+                    "snow_source": snow_source,
                 }
             )
             continue
@@ -100,6 +109,7 @@ def score_settlement_access(
                 "underserved": travel_minutes > max_minutes,
                 "season": season,
                 "winter_snow_risk": snow_risk,
+                "snow_source": snow_source,
             }
         )
     return scored
