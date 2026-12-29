@@ -6,7 +6,12 @@ from pathlib import Path
 import pytest
 
 from ez_atlass_access.cli import main
-from ez_atlass_access.terrain import compute_slope_deg, enrich_settlements_with_slope
+from ez_atlass_access.terrain import (
+    compute_slope_deg,
+    copernicus_cog_elevation_transport,
+    copernicus_tile_url,
+    enrich_settlements_with_slope,
+)
 
 
 def test_compute_slope_deg_flat_and_45_degree_ramps():
@@ -192,3 +197,43 @@ def test_enrich_settlements_best_effort_survives_network_timeout():
     assert len(enriched["features"]) == 25
     assert enriched["features"][0]["properties"]["elevation_m"] == pytest.approx(1200.0)
     assert "elevation_m" not in enriched["features"][20]["properties"]
+
+
+def test_copernicus_tile_url_formats_atlas_coordinates_correctly():
+    # Al Haouz: lat=31.25 -> N31, lon=-7.95 -> floor(-7.95) = -8 -> W008
+    url = copernicus_tile_url(31.25, -7.95)
+    assert url == (
+        "https://copernicus-dem-30m.s3.amazonaws.com/"
+        "Copernicus_DSM_COG_10_N31_00_W008_00_DEM/"
+        "Copernicus_DSM_COG_10_N31_00_W008_00_DEM.tif"
+    )
+    # Southern / Eastern hemisphere check
+    assert "S04_00_E012_00_DEM" in copernicus_tile_url(-3.2, 12.7)
+    assert copernicus_cog_elevation_transport([]) == []
+
+
+def test_cli_enrich_terrain_accepts_copernicus_source_flag(tmp_path: Path):
+    in_file = tmp_path / "settlements.geojson"
+    out_file = tmp_path / "enriched.geojson"
+    in_file.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [-7.919, 31.136]},
+                        "properties": {"id": "imlil"},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    code = main(
+        ["enrich-terrain", "--in", str(in_file), "--out", str(out_file), "--source", "copernicus"],
+        elevation_transport=lambda pts: [1736.0] * len(pts),
+    )
+    assert code == 0
+    written = json.loads(out_file.read_text(encoding="utf-8"))
+    assert written["features"][0]["properties"]["elevation_m"] == pytest.approx(1736.0)

@@ -20,6 +20,7 @@ from ez_atlass_access.settlements import (
     merge_settlement_collections,
 )
 from ez_atlass_access.terrain import (
+    copernicus_cog_elevation_transport,
     default_elevation_transport,
     enrich_settlements_with_slope,
 )
@@ -146,6 +147,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Stop gracefully on HTTP 429/503 rate limits instead of failing.",
     )
+    terrain_parser.add_argument(
+        "--source",
+        choices=["open-meteo", "copernicus"],
+        default="open-meteo",
+        help="Elevation source: 'open-meteo' (pure stdlib) or 'copernicus' (AWS 30m COG via rasterio).",
+    )
 
     merge_parser = subparsers.add_parser(
         "merge-settlements",
@@ -202,10 +209,15 @@ def main(
         return 0
     if args.command == "enrich-terrain":
         settlements_geojson = json.loads(args.input_path.read_text(encoding="utf-8"))
-        delay = 0.35 if elevation_transport is default_elevation_transport else 0.0
+        chosen_transport = (
+            copernicus_cog_elevation_transport
+            if (args.source == "copernicus" and elevation_transport is default_elevation_transport)
+            else elevation_transport
+        )
+        delay = 0.35 if chosen_transport is default_elevation_transport else 0.0
         enriched = enrich_settlements_with_slope(
             settlements_geojson,
-            elevation_transport=elevation_transport,
+            elevation_transport=chosen_transport,
             step_m=args.step_m,
             batch_delay_s=delay,
             best_effort=args.best_effort,
