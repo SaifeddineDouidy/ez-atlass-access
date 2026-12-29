@@ -90,7 +90,7 @@ def analyze_region(
     ]
     features.extend(
         _to_point_feature(
-            attach_manpower(site, category),
+            {**attach_manpower(site, category), "coverage_radius_km": coverage_radius_km},
             category="recommended_site",
             target_service=category,
         )

@@ -40,6 +40,7 @@ jobs:
             --settlements web/data/settlements.geojson \
             --category school \
             --k 5 \
+            --coverage-radius-km 2.5 \
             --season summer \
             --out web/data/analysis.geojson
           uv run ez-atlass-access analyze \
@@ -47,6 +48,7 @@ jobs:
             --settlements web/data/settlements.geojson \
             --category school \
             --k 5 \
+            --coverage-radius-km 2.5 \
             --season winter \
             --out web/data/analysis_winter.geojson
           uv run ez-atlass-access analyze \
@@ -54,6 +56,7 @@ jobs:
             --settlements web/data/settlements.geojson \
             --category clinic \
             --k 5 \
+            --coverage-radius-km 5.0 \
             --season summer \
             --out web/data/analysis_clinic.geojson
           uv run ez-atlass-access analyze \
@@ -61,6 +64,7 @@ jobs:
             --settlements web/data/settlements.geojson \
             --category clinic \
             --k 5 \
+            --coverage-radius-km 5.0 \
             --season winter \
             --out web/data/analysis_clinic_winter.geojson
       - uses: actions/configure-pages@v5

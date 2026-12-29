@@ -166,7 +166,7 @@
     <label class="layer-toggle"><input type="checkbox" data-layer="roads" /><span class="swatch" style="background:#475569"></span><span data-i18n="roads">Paved Roads</span> (<span id="count-road">—</span>)</label>
 
     <div class="how-it-works" data-i18n="howItWorks">
-      OSM + Google Open Buildings AI &rarr; 30m DEM slope filter (&le;15&deg;) + Sentinel-2 NDSI winter snow &rarr; max-coverage site placement.
+      OSM + Copernicus 30m DEM (&le;15&deg; slope) + Sentinel-2 snow. Missing a real school or clinic? Map it on OpenStreetMap and E2A updates automatically.
     </div>
     <div id="status" aria-live="polite">Loading Al Haouz analysis…</div>
     <div id="footer-link"><a href="https://github.com/SaifeddineDouidy/ez-atlass-access" target="_blank" rel="noopener noreferrer" data-i18n="githubLink">Open-source on GitHub — add your province &rarr;</a></div>
@@ -192,11 +192,11 @@
         topSites: "Top Recommended Sites (Click to Fly)",
         analysisLayers: "Analysis Layers (Default)",
         layerUnderserved: "Underserved Douars",
-        layerRecommended: "Recommended Sites & 5km Reach",
+        layerRecommended: "Recommended Sites & Reach",
         infraLayers: "OSM Infrastructure (Lazy-Loaded)",
         pistas: "Unpaved Pistas",
         roads: "Paved Roads",
-        howItWorks: "OSM + Google Open Buildings AI -> 30m DEM slope filter (<=15 deg) + Sentinel-2 winter snow -> max-coverage placement.",
+        howItWorks: "Based on OpenStreetMap + 30m Copernicus DEM (<=15 deg slope). Missing a real school or clinic? Map it on OSM — E2A updates automatically.",
         githubLink: "Open-source on GitHub — add your province ->",
         mobileShow: "E2A Menu",
         mobileHide: "Hide Map Panel",
@@ -221,11 +221,11 @@
         topSites: "Top 5 sites recommandés (cliquer)",
         analysisLayers: "Couches d'analyse (par défaut)",
         layerUnderserved: "Douars isolés",
-        layerRecommended: "Sites recommandés (rayon 5 km)",
+        layerRecommended: "Sites recommandés & rayon",
         infraLayers: "Infrastructure OSM (à la demande)",
         pistas: "Pistes non goudronnées",
         roads: "Routes goudronnées",
-        howItWorks: "OSM + Google Open Buildings IA -> pente DEM 30m (<=15°) + neige Sentinel-2 -> placement optimal.",
+        howItWorks: "Basé sur OpenStreetMap + DEM Copernicus 30m (pente <=15°). Une école ou un dispensaire manque ? Ajoutez-le sur OSM — E2A se met à jour.",
         githubLink: "Code open-source sur GitHub — ajoutez votre province ->",
         mobileShow: "Menu E2A",
         mobileHide: "Masquer le panneau",
@@ -250,11 +250,11 @@
         topSites: "أفضل 5 مواقع مقترحة (انقر للانتقال)",
         analysisLayers: "طبقات التحليل (افتراضية)",
         layerUnderserved: "دواوير معزولة",
-        layerRecommended: "مواقع مقترحة (نطاق 5 كم)",
+        layerRecommended: "مواقع مقترحة ونطاق التغطية",
         infraLayers: "البنية التحتية OSM (عند الطلب)",
         pistas: "مسالك غير معبدة",
         roads: "طرق معبدة",
-        howItWorks: "بيانات OSM + مباني Google AI + تضاريس 30م (انحدار <=15°) + ثلوج Sentinel-2.",
+        howItWorks: "يعتمد على OpenStreetMap وتضاريس Copernicus 30م. هل تنقص مدرسة أو مستوصف؟ أضفه على OSM وسيتحدث E2A تلقائياً.",
         githubLink: "المشروع مفتوح المصدر على GitHub — أضف إقليمك",
         mobileShow: "القائمة E2A",
         mobileHide: "إخفاء القائمة",
@@ -374,11 +374,19 @@
         activePopup = new maplibregl.Popup().setLngLat(lngLat).setDOMContent(contentEl).addTo(map);
       };
 
-      const buildFeaturePopup = (props, isRecommended) => {
+      const formatSiteName = (props, coords) => {
+        if (props.name && String(props.name).trim()) return String(props.name);
+        if (Array.isArray(coords) && coords.length >= 2) {
+          return `Unnamed douar (${Number(coords[1]).toFixed(2)}°N, ${Math.abs(Number(coords[0])).toFixed(2)}°W)`;
+        }
+        return "Unnamed douar";
+      };
+
+      const buildFeaturePopup = (props, isRecommended, coords = null) => {
         const t = I18N[activeLang];
         const container = document.createElement("div");
         const strong = document.createElement("strong");
-        strong.textContent = props.name || props.candidate_id || "(Site)";
+        strong.textContent = formatSiteName(props, coords);
         container.appendChild(strong);
         const addLine = (text) => {
           container.appendChild(document.createElement("br"));
@@ -474,11 +482,14 @@
 
         const catchmentFeatures = recFeatures
           .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
-          .map((f) => ({
-            type: "Feature",
-            geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], 5.0),
-            properties: f.properties || {},
-          }));
+          .map((f) => {
+            const rKm = Number(f.properties?.coverage_radius_km) || (activeCategory === "school" ? 2.5 : 5.0);
+            return {
+              type: "Feature",
+              geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], rKm),
+              properties: f.properties || {},
+            };
+          });
 
         const uData = { type: "FeatureCollection", features: underservedFeatures };
         const rData = { type: "FeatureCollection", features: recFeatures };
@@ -534,7 +545,7 @@
           btn.type = "button";
           btn.className = "site-btn";
           const nameSpan = document.createElement("span");
-          nameSpan.textContent = `${idx + 1}. ${props.name || props.candidate_id || "Site"}`;
+          nameSpan.textContent = `${idx + 1}. ${formatSiteName(props, coords)}`;
           const popSpan = document.createElement("span");
           popSpan.className = "site-pop";
           popSpan.textContent = `~${Number(props.covered_population || 0).toLocaleString()} ppl`;
@@ -543,7 +554,7 @@
           btn.addEventListener("click", () => {
             if (Array.isArray(coords) && coords.length >= 2) {
               map.flyTo({ center: coords, zoom: 12.5, duration: 900 });
-              showPopup(coords, buildFeaturePopup(props, true));
+              showPopup(coords, buildFeaturePopup(props, true, coords));
               if (window.innerWidth <= 640) {
                 panelEl.classList.add("collapsed");
                 mobileToggle.setAttribute("aria-expanded", "false");
@@ -565,7 +576,7 @@
         const layerId = top.layer.id;
         const props = top.properties || {};
         if (layerId === "recommended" || layerId === "underserved") {
-          showPopup(e.lngLat, buildFeaturePopup(props, layerId === "recommended"));
+          showPopup(e.lngLat, buildFeaturePopup(props, layerId === "recommended", [e.lngLat.lng, e.lngLat.lat]));
         } else {
           const container = document.createElement("div");
           const strong = document.createElement("strong");
