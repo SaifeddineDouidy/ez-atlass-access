@@ -71,14 +71,14 @@
       <div class="section-title">Top Recommended Sites (Click to Fly)</div>
       <div id="top-sites-list"></div>
     </div>
-    <div class="section-title">Map Layers</div>
-    <label class="layer-toggle"><input type="checkbox" data-layer="schools" checked /><span class="swatch round" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" checked /><span class="swatch round" style="background:#dc2626"></span>Clinics &amp; Hospitals (<span id="count-clinic">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="pistas" checked /><span class="swatch" style="background:#d97706"></span>Unpaved Pistas (<span id="count-pista">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="roads" checked /><span class="swatch" style="background:#475569"></span>Paved Roads (<span id="count-road">0</span>)</label>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:8px 0" />
-    <label class="layer-toggle"><input type="checkbox" data-layer="underserved" checked /><span class="swatch round" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
-    <label class="layer-toggle"><input type="checkbox" data-layer="recommended" checked /><span class="swatch round" style="background:#16a34a"></span>Recommended Sites (<span id="count-recommended_site">0</span>)</label>
+    <div class="section-title">Analysis Layers (Default)</div>
+    <label class="layer-toggle"><input type="checkbox" data-layer="underserved-group" checked /><span class="swatch round" style="background:#f97316"></span>Underserved Douars (<span id="count-underserved_douar">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="recommended-group" checked /><span class="swatch round" style="background:#16a34a"></span>Recommended Sites &amp; 5km Reach (<span id="count-recommended_site">0</span>)</label>
+    <div class="section-title">Infrastructure Context (Optional)</div>
+    <label class="layer-toggle"><input type="checkbox" data-layer="schools" /><span class="swatch round" style="background:#2563eb"></span>Schools (<span id="count-school">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="clinics" /><span class="swatch round" style="background:#dc2626"></span>Clinics &amp; Hospitals (<span id="count-clinic">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="pistas" /><span class="swatch" style="background:#d97706"></span>Unpaved Pistas (<span id="count-pista">0</span>)</label>
+    <label class="layer-toggle"><input type="checkbox" data-layer="roads" /><span class="swatch" style="background:#475569"></span>Paved Roads (<span id="count-road">0</span>)</label>
     <div class="how-it-works">
       <strong>How it works:</strong> OSM + Google Open Buildings AI &rarr; 30m Copernicus DEM slope filter (&le;15&deg;) &rarr; greedy max-coverage site placement.
     </div>
@@ -92,19 +92,31 @@
       container: "map",
       style: {
         version: 8,
+        glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
         sources: {
-          osm: {
+          basemap: {
             type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tiles: ["https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png"],
             tileSize: 256,
-            attribution: "&copy; OpenStreetMap contributors"
+            attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
           }
         },
-        layers: [{ id: "osm", type: "raster", source: "osm" }]
+        layers: [{ id: "basemap", type: "raster", source: "basemap" }]
       },
       center: [-7.80, 31.25],
       zoom: 9.5
     });
+
+    function makeCirclePolygon(lon, lat, radiusKm, steps = 48) {
+      const coords = [];
+      const dLat = radiusKm / 111.32;
+      const dLon = radiusKm / (111.32 * Math.cos((lat * Math.PI) / 180));
+      for (let i = 0; i <= steps; i++) {
+        const angle = (i / steps) * 2 * Math.PI;
+        coords.push([lon + dLon * Math.cos(angle), lat + dLat * Math.sin(angle)]);
+      }
+      return { type: "Polygon", coordinates: [coords] };
+    }
 
     map.addControl(new maplibregl.NavigationControl(), "top-right");
 
@@ -136,20 +148,23 @@
           type: "line",
           source: "al-haouz",
           filter: ["==", ["get", "category"], "road"],
-          paint: { "line-color": "#475569", "line-width": 2 }
+          layout: { visibility: "none" },
+          paint: { "line-color": "#475569", "line-width": 1.6, "line-opacity": 0.7 }
         });
         map.addLayer({
           id: "pistas",
           type: "line",
           source: "al-haouz",
           filter: ["==", ["get", "category"], "pista"],
-          paint: { "line-color": "#d97706", "line-width": 1.6, "line-dasharray": [2, 2] }
+          layout: { visibility: "none" },
+          paint: { "line-color": "#d97706", "line-width": 1.4, "line-dasharray": [2, 2], "line-opacity": 0.75 }
         });
         map.addLayer({
           id: "schools",
           type: "circle",
           source: "al-haouz",
           filter: ["==", ["get", "category"], "school"],
+          layout: { visibility: "none" },
           paint: { "circle-color": "#2563eb", "circle-radius": 5, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
         });
         map.addLayer({
@@ -157,6 +172,7 @@
           type: "circle",
           source: "al-haouz",
           filter: ["==", ["get", "category"], "clinic"],
+          layout: { visibility: "none" },
           paint: { "circle-color": "#dc2626", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
         });
 
@@ -218,10 +234,17 @@
           showPopup(e.lngLat, container);
         });
 
+        const LAYER_GROUPS = {
+          "underserved-group": ["underserved-clusters", "underserved-cluster-count", "underserved"],
+          "recommended-group": ["recommended-catchment-fill", "recommended-catchment-line", "recommended"],
+        };
         document.querySelectorAll("input[data-layer]").forEach((cb) => {
           cb.addEventListener("change", () => {
-            if (map.getLayer(cb.dataset.layer)) {
-              map.setLayoutProperty(cb.dataset.layer, "visibility", cb.checked ? "visible" : "none");
+            const targets = LAYER_GROUPS[cb.dataset.layer] || [cb.dataset.layer];
+            for (const id of targets) {
+              if (map.getLayer(id)) {
+                map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none");
+              }
             }
           });
         });
@@ -289,22 +312,92 @@
                 list.appendChild(btn);
               });
             }
-            map.addSource("al-haouz-analysis", { type: "geojson", data: analysis });
+            const underservedFeatures = (analysis.features || []).filter(
+              (f) => f.properties?.category === "underserved_douar"
+            );
+            const catchmentFeatures = recFeatures
+              .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
+              .map((f) => ({
+                type: "Feature",
+                geometry: makeCirclePolygon(f.geometry.coordinates[0], f.geometry.coordinates[1], 5.0),
+                properties: f.properties || {},
+              }));
+
+            map.addSource("underserved-src", {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: underservedFeatures },
+              cluster: true,
+              clusterMaxZoom: 12,
+              clusterRadius: 45,
+            });
+            map.addSource("recommended-src", {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: recFeatures },
+            });
+            map.addSource("recommended-catchment-src", {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: catchmentFeatures },
+            });
+
+            map.addLayer({
+              id: "recommended-catchment-fill",
+              type: "fill",
+              source: "recommended-catchment-src",
+              paint: { "fill-color": "#16a34a", "fill-opacity": 0.14 }
+            });
+            map.addLayer({
+              id: "recommended-catchment-line",
+              type: "line",
+              source: "recommended-catchment-src",
+              paint: { "line-color": "#15803d", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.7 }
+            });
+            map.addLayer({
+              id: "underserved-clusters",
+              type: "circle",
+              source: "underserved-src",
+              filter: ["has", "point_count"],
+              paint: {
+                "circle-color": ["step", ["get", "point_count"], "#fb923c", 25, "#f97316", 100, "#ea580c"],
+                "circle-radius": ["step", ["get", "point_count"], 16, 25, 22, 100, 28],
+                "circle-stroke-width": 2,
+                "circle-stroke-color": "#fff"
+              }
+            });
+            map.addLayer({
+              id: "underserved-cluster-count",
+              type: "symbol",
+              source: "underserved-src",
+              filter: ["has", "point_count"],
+              layout: {
+                "text-field": ["get", "point_count_abbreviated"],
+                "text-size": 12
+              },
+              paint: { "text-color": "#ffffff" }
+            });
             map.addLayer({
               id: "underserved",
               type: "circle",
-              source: "al-haouz-analysis",
-              filter: ["==", ["get", "category"], "underserved_douar"],
+              source: "underserved-src",
+              filter: ["!", ["has", "point_count"]],
               paint: { "circle-color": "#f97316", "circle-radius": 6, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" }
             });
             map.addLayer({
               id: "recommended",
               type: "circle",
-              source: "al-haouz-analysis",
-              filter: ["==", ["get", "category"], "recommended_site"],
-              paint: { "circle-color": "#16a34a", "circle-radius": 8, "circle-stroke-width": 2, "circle-stroke-color": "#fff" }
+              source: "recommended-src",
+              paint: { "circle-color": "#16a34a", "circle-radius": 9, "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" }
             });
-            for (const layerId of ["underserved", "recommended"]) {
+
+            map.on("click", "underserved-clusters", (e) => {
+              const feature = e.features?.[0];
+              if (!feature) return;
+              const clusterId = feature.properties.cluster_id;
+              map.getSource("underserved-src").getClusterExpansionZoom(clusterId, (err, zoom) => {
+                if (err) return;
+                map.easeTo({ center: feature.geometry.coordinates, zoom });
+              });
+            });
+            for (const layerId of ["underserved-clusters", "underserved", "recommended"]) {
               map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
               map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
             }
