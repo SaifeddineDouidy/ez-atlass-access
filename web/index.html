@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ez-atlass-access — Al Haouz Rural Infrastructure Map</title>
+  <title>E2A — Al Haouz Rural Infrastructure Map</title>
+  <link rel="icon" type="image/png" href="assets/e2a-logo.png" />
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -15,7 +16,9 @@
       max-width: 300px; max-height: calc(100vh - 24px); overflow-y: auto;
       font-size: 13px; line-height: 1.4;
     }
-    #panel h1 { margin: 0 0 4px; font-size: 15px; }
+    .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .brand-logo { height: 34px; width: auto; border-radius: 6px; }
+    #panel h1 { margin: 0; font-size: 15px; }
     #panel p { margin: 0 0 10px; color: #475569; font-size: 12px; }
     .stats-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
@@ -53,7 +56,10 @@
 <body>
   <div id="map"></div>
   <div id="panel">
-    <h1>ez-atlass-access — Al Haouz</h1>
+    <div class="brand-row">
+      <img src="assets/e2a-logo.png" alt="E2A" class="brand-logo" />
+      <h1>Al Haouz</h1>
+    </div>
     <p>Open-source rural access map built with free AI &amp; satellite data. Click any pin or recommended site below.</p>
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-val" id="stat-underserved">—</div><div class="stat-lbl">Douars &gt; 45 min walk</div></div>

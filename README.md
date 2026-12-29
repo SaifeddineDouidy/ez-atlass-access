@@ -1,4 +1,8 @@
-# ez-atlass-access
+<p align="center">
+  <img src="web/assets/e2a-logo.png" alt="E2A" width="180" />
+</p>
+
+# ez-atlass-access (E2A)
 
 [![Live Map](https://img.shields.io/badge/Live_Map-Al_Haouz-16a34a?style=flat-square)](https://saifeddinedouidy.github.io/ez-atlass-access/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/SaifeddineDouidy/ez-atlass-access/blob/main/notebooks/al_haouz_satellite_gaps.ipynb)
