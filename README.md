@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="web/assets/e2a-logo.png" alt="E2A — Easy Access Atlas" width="300" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/assets/e2a-logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="web/assets/e2a-logo.png" />
+    <img src="web/assets/e2a-logo.png" alt="E2A" width="320" />
+  </picture>
 </p>
 
 # ez-atlass-access (E2A)
