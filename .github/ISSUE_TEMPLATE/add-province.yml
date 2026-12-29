@@ -1,0 +1,31 @@
+name: Add a Moroccan Province
+description: Propose or claim adding a new province (e.g. Chefchaouen, Tinghir, Ouarzazate) to E2A.
+title: "[Province]: Add <Province Name> to E2A"
+labels: ["good first issue", "province"]
+body:
+  - type: input
+    id: province
+    attributes:
+      label: Province Name
+      placeholder: e.g. Chefchaouen, Tinghir, Chichaoua
+    validations:
+      required: true
+  - type: input
+    id: bbox
+    attributes:
+      label: Approximate Bounding Box (south, west, north, east)
+      placeholder: e.g. 34.75, -5.65, 35.45, -4.65
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Local Rural Access & Weather Context
+      description: Any local notes on winter snow, unpaved pistas, oueds, or underserved communes?
+      placeholder: e.g. High-altitude Rif villages cut off during winter rains...
+  - type: checkboxes
+    id: pr-ready
+    attributes:
+      label: Checklist
+      options:
+        - label: I want to open a Pull Request to add this province to `src/ez_atlass_access/osm.py` and `cli.py`

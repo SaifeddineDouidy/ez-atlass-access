@@ -52,5 +52,13 @@ Want to map **Taroudant**, **Azilal**, **Chefchaouen**, or **Tinghir**?
 2. Register it in `REGIONS` in `src/ez_atlass_access/cli.py`.
 3. Add a unit test, run `uv run pytest && uv run ruff check .`, and open a Pull Request!
 
-## Architecture & Engineering Standards
-See [CONTEXT.md](CONTEXT.md), [docs/research/mountain-site-suitability.md](docs/research/mountain-site-suitability.md), and `docs/adr/` for our domain model, GIS references (WHO AccessMod, World Bank RAI), and TDD + code-review workflow.
+## Contribute & Engineering Methodology
+We welcome PRs from Moroccan developers, GIS analysts, students, journalists, and volunteer mappers! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Issue](.github/ISSUE_TEMPLATE/) & [PR](.github/PULL_REQUEST_TEMPLATE.md) templates to get started.
+
+**How we build E2A:**
+1. **Empirical Research First (`docs/research/`):** Before adding a formula or UI change, we measure against real Al Haouz data and primary sources (WHO AccessMod, World Bank RAI, HCP Morocco, Copernicus DEM).
+2. **Document Every Decision (`docs/adr/`):** Non-obvious modeling choices (terrain factors, `15°` slope limits, `1,800 m` winter snowline, manpower ratios) are recorded in Architecture Decision Records so anyone can audit or challenge them.
+3. **Strict TDD + Two-Axis Code Review:** Every new feature starts by defining clean public seams and failing tests (`uv run pytest`), stays lint-clean (`uv run ruff check .`), and is reviewed along both **Standards** (safety, typing, strict JSON, XSS) and **Spec** fidelity before merging.
+4. **Zero Paid Infrastructure:** Core Python CLI uses pure stdlib (with optional `rasterio` for 30m Copernicus COG tiles); heavy satellite/AI workloads live in free Google Colab notebooks (`notebooks/`), and the interactive map deploys statically to GitHub Pages.
+
+See [CONTEXT.md](CONTEXT.md) for the full domain glossary and project invariants.

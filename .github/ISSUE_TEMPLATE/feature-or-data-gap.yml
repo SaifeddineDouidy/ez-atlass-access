@@ -1,0 +1,28 @@
+name: Feature Idea or Data Gap
+description: Suggest a new GIS/AI layer, report a bug, or flag missing rural data.
+title: "[Feature/Data]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Terrain / Satellite (DEM, Sentinel-2, Sentinel-1 SAR)
+        - Access & Placement Model (routing, winter mode, manpower)
+        - Interactive Web Map (UX, i18n, mobile)
+        - Missing OSM Data (school, clinic, douar)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      placeholder: Describe the gap or edge case and why it matters for rural communities.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Approach (optional)
+      placeholder: Cite any open dataset, paper, or simple testable seam if you have one.
