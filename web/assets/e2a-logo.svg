@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 150" fill="none" role="img" aria-label="E2A Easy Access Atlas Logo">
+  <defs>
+    <linearGradient id="ecoGreen" x1="20" y1="20" x2="110" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+    <linearGradient id="roadAmber" x1="125" y1="25" x2="215" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="atlasPeak" x1="230" y1="15" x2="340" y2="135" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- E with integrated eco leaf -->
+  <path d="M28 30 H96 C103 30 108 34 108 40 C108 46 103 50 96 50 H52 V67 H88 C94 67 99 71 99 77 C99 83 94 87 88 87 H52 V106 H98 C105 106 110 110 110 116 C110 122 105 126 98 126 H28 C22 126 18 122 18 116 V40 C18 34 22 30 28 30 Z" fill="url(#ecoGreen)"/>
+  <path d="M88 26 C96 12 114 10 120 18 C114 28 100 32 88 26 Z" fill="#4ADE80"/>
+  <path d="M90 25 C100 22 108 19 115 17" stroke="#14532D" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- 2 with winding mountain-road curve -->
+  <path d="M132 54 C132 34 148 24 170 24 C193 24 208 36 208 54 C208 69 198 78 179 90 L156 105 H204 C210 105 214 109 214 115 C214 121 210 126 204 126 H134 C127 126 123 122 123 116 C123 108 127 103 135 98 L168 76 C181 68 186 62 186 54 C186 46 179 42 170 42 C160 42 154 47 153 55 C152 60 148 63 142 63 C136 63 132 59 132 54 Z" fill="url(#roadAmber)"/>
+  <path d="M144 115 H198" stroke="#FEF3C7" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>
+
+  <!-- A sculpted as High Atlas mountain peak with snowcap & ridge crossbar -->
+  <path d="M286 18 L344 126 H318 L286 64 L254 126 H228 L286 18 Z" fill="url(#atlasPeak)"/>
+  <!-- Snow-capped summit facet -->
+  <path d="M286 18 L302 48 L293 44 L286 52 L279 44 L270 48 Z" fill="#E0F2FE"/>
+  <!-- Topographic ridge crossbar -->
+  <path d="M254 96 L276 86 L288 94 L303 85 L318 96" stroke="#22C55E" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
