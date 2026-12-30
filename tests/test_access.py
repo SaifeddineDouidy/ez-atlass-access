@@ -174,3 +174,15 @@ def test_score_settlement_access_prioritizes_sentinel2_ndsi_over_elevation_basel
 
     assert winter["high_fallback"]["winter_snow_risk"] is True
     assert winter["high_fallback"]["snow_source"] == "elevation_baseline"
+
+
+def test_select_optimal_sites_winter_mode_prioritizes_snow_risk_and_shrinks_radius() -> None:
+    # Two equal-pop douars: one snow-bound (winter_snow_risk=True), one clear
+    # In winter mode, snow-bound douar gets 1.35x priority and effective_radius_km shrinks (< 2.5km)
+    underserved = [
+        {"id": "clear", "lat": 31.10, "lon": -7.90, "population": 300, "slope_deg": 4.0, "winter_snow_risk": False},
+        {"id": "snowy", "lat": 31.30, "lon": -7.70, "population": 300, "slope_deg": 4.0, "winter_snow_risk": True},
+    ]
+    sites = select_optimal_sites(underserved, k=1, coverage_radius_km=2.5, season="winter")
+    assert [s["candidate_id"] for s in sites] == ["snowy"]
+    assert sites[0]["effective_radius_km"] < 2.0

@@ -139,8 +139,8 @@ def _build_parser() -> argparse.ArgumentParser:
     terrain_parser.add_argument(
         "--step-m",
         type=float,
-        default=30.0,
-        help="Stencil step distance in meters (default: 30m Copernicus DEM).",
+        default=45.0,
+        help="Stencil step distance in meters (default: 45m, ~1.5 Copernicus pixels).",
     )
     terrain_parser.add_argument(
         "--best-effort",

@@ -12,7 +12,9 @@ from urllib.request import Request, urlopen
 OVERPASS_API_URL = "https://overpass-api.de/api/interpreter"
 PISTA_HIGHWAY_TYPES = frozenset({"track", "unclassified", "path", "bridleway", "footway"})
 UNPAVED_SURFACE_TYPES = frozenset({"unpaved", "dirt", "gravel", "earth", "ground", "sand", "mud"})
-CLINIC_AMENITY_TYPES = ("clinic", "hospital")
+CLINIC_AMENITY_TYPES = ("clinic", "hospital", "doctors", "health_post")
+HEALTHCARE_CLINIC_TYPES = ("clinic", "centre", "dispensary", "hospital", "doctor")
+FACILITY_BBOX_BUFFER_DEG = 0.10
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ class RegionConfig:
     west: float
     north: float
     east: float
+    osm_relation_id: int | None = None
 
 
 AL_HAOUZ = RegionConfig(
@@ -30,6 +33,7 @@ AL_HAOUZ = RegionConfig(
     west=-8.45,
     north=31.65,
     east=-7.15,
+    osm_relation_id=2430105,
 )
 
 TAROUDANT = RegionConfig(
@@ -38,6 +42,7 @@ TAROUDANT = RegionConfig(
     west=-9.25,
     north=31.05,
     east=-7.55,
+    osm_relation_id=1712796,
 )
 
 AZILAL = RegionConfig(
@@ -46,18 +51,31 @@ AZILAL = RegionConfig(
     west=-7.15,
     north=32.35,
     east=-5.85,
+    osm_relation_id=1709150,
 )
 
 
 def build_overpass_query(region: RegionConfig) -> str:
-    """Build an Overpass QL query for schools, clinics/hospitals, and roads/pistas."""
+    """Build an Overpass QL query for schools, clinics/hospitals, and roads/pistas.
+
+    Facilities are queried with a +0.10 deg (~11 km) buffer so border douars
+    still see real schools/clinics located just across provincial boundaries.
+    """
     bbox = f"({region.south},{region.west},{region.north},{region.east})"
+    f_bbox = (
+        f"({region.south - FACILITY_BBOX_BUFFER_DEG:.4f},"
+        f"{region.west - FACILITY_BBOX_BUFFER_DEG:.4f},"
+        f"{region.north + FACILITY_BBOX_BUFFER_DEG:.4f},"
+        f"{region.east + FACILITY_BBOX_BUFFER_DEG:.4f})"
+    )
     clinic_pattern = "|".join(CLINIC_AMENITY_TYPES)
+    healthcare_pattern = "|".join(HEALTHCARE_CLINIC_TYPES)
     return (
         "[out:json][timeout:60];\n"
         "(\n"
-        f'  nwr["amenity"="school"]{bbox};\n'
-        f'  nwr["amenity"~"^({clinic_pattern})$"]{bbox};\n'
+        f'  nwr["amenity"="school"]{f_bbox};\n'
+        f'  nwr["amenity"~"^({clinic_pattern})$"]{f_bbox};\n'
+        f'  nwr["healthcare"~"^({healthcare_pattern})$"]{f_bbox};\n'
         f'  way["highway"]{bbox};\n'
         ");\n"
         "out body geom;\n"
@@ -68,7 +86,7 @@ def _classify_tags(tags: dict[str, Any]) -> str | None:
     amenity = tags.get("amenity")
     if amenity == "school":
         return "school"
-    if amenity in CLINIC_AMENITY_TYPES:
+    if amenity in CLINIC_AMENITY_TYPES or tags.get("healthcare") in HEALTHCARE_CLINIC_TYPES:
         return "clinic"
     highway = tags.get("highway")
     if highway:

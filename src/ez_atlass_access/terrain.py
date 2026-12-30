@@ -41,7 +41,7 @@ def compute_slope_deg(
     elev_e: float,
     elev_w: float,
     *,
-    step_m: float = 30.0,
+    step_m: float = 45.0,
 ) -> float:
     """Compute terrain slope in degrees from a 4-neighbor N/S/E/W elevation stencil."""
     step = _require_positive_step(step_m)
@@ -177,7 +177,7 @@ def enrich_settlements_with_slope(
     settlements: dict[str, Any],
     *,
     elevation_transport: Callable[[list[tuple[float, float]]], list[float]] = default_elevation_transport,
-    step_m: float = 30.0,
+    step_m: float = 45.0,
     batch_delay_s: float = 0.0,
     best_effort: bool = False,
 ) -> dict[str, Any]:

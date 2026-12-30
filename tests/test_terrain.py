@@ -92,7 +92,7 @@ def test_cli_enrich_terrain_writes_slope_geojson(tmp_path: Path):
         return [1500.0, 1500.0, 1500.0, 1530.0, 1470.0]
 
     code = main(
-        ["enrich-terrain", "--in", str(in_file), "--out", str(out_file)],
+        ["enrich-terrain", "--in", str(in_file), "--out", str(out_file), "--step-m", "30"],
         elevation_transport=fake_elevation_transport,
     )
 

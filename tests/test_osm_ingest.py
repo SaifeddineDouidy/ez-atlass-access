@@ -12,7 +12,8 @@ def test_build_overpass_query_for_al_haouz_includes_bbox_and_core_layers() -> No
     bbox = f"({AL_HAOUZ.south},{AL_HAOUZ.west},{AL_HAOUZ.north},{AL_HAOUZ.east})"
     assert bbox in query
     assert '["amenity"="school"]' in query
-    assert '["amenity"~"^(clinic|hospital)$"]' in query
+    assert '["amenity"~"^(clinic|hospital|doctors|health_post)$"]' in query
+    assert '["healthcare"~"^(clinic|centre|dispensary|hospital|doctor)$"]' in query
     assert '["highway"]' in query
     assert "[out:json]" in query
 

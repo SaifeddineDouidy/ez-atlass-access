@@ -21,9 +21,19 @@ MAX_SINGLE_DOUAR_POPULATION = 3000
 
 
 def build_settlements_overpass_query(region: RegionConfig) -> str:
-    """Build an Overpass QL query for rural settlements (villages, hamlets, dwellings)."""
-    bbox = f"({region.south},{region.west},{region.north},{region.east})"
+    """Build an Overpass QL query for rural settlements clipped to the true province polygon."""
     place_pattern = "|".join(DEFAULT_POPULATION_BY_PLACE.keys())
+    if region.osm_relation_id is not None:
+        area_id = 3_600_000_000 + region.osm_relation_id
+        return (
+            "[out:json][timeout:60];\n"
+            f"area({area_id})->.province;\n"
+            "(\n"
+            f'  node["place"~"^({place_pattern})$"](area.province);\n'
+            ");\n"
+            "out body;\n"
+        )
+    bbox = f"({region.south},{region.west},{region.north},{region.east})"
     return (
         "[out:json][timeout:60];\n"
         "(\n"

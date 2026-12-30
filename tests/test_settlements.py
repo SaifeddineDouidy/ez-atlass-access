@@ -15,9 +15,8 @@ from ez_atlass_access.settlements import (
 def test_build_settlements_overpass_query_targets_rural_places() -> None:
     query = build_settlements_overpass_query(AL_HAOUZ)
 
-    bbox = f"({AL_HAOUZ.south},{AL_HAOUZ.west},{AL_HAOUZ.north},{AL_HAOUZ.east})"
-    assert bbox in query
-    assert '["place"~"^(village|hamlet|isolated_dwelling)$"]' in query
+    assert "area(3602430105)->.province;" in query
+    assert '["place"~"^(village|hamlet|isolated_dwelling)$"](area.province);' in query
 
 
 def test_normalize_osm_settlements_parses_population_and_falls_back_by_place_type() -> None:

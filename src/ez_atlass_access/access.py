@@ -133,8 +133,10 @@ def _suitability_multiplier(
     max_slope_deg: float,
 ) -> float:
     """Weight buildable sites in (0, 1]: gentler slopes and closer roads score higher."""
-    slope = float(candidate.get("slope_deg", 0.0))
-    road_km = float(candidate.get("road_distance_km", 0.0))
+    raw_slope = candidate.get("slope_deg")
+    slope = float(raw_slope) if _is_finite_number(raw_slope) else (max_slope_deg * 0.5)
+    raw_road = candidate.get("road_distance_km")
+    road_km = float(raw_road) if _is_finite_number(raw_road) else 0.0
     slope_score = max(0.2, 1.0 - (max(0.0, slope) / max(max_slope_deg, 1.0)) * 0.5)
     road_score = 1.0 / (1.0 + max(0.0, road_km) * 0.15)
     return round(slope_score * road_score, 4)
@@ -146,16 +148,27 @@ def select_optimal_sites(
     coverage_radius_km: float = 5.0,
     max_slope_deg: float = DEFAULT_MAX_SLOPE_DEG,
     min_oued_distance_m: float = DEFAULT_MIN_OUED_DISTANCE_M,
+    season: str = "summer",
 ) -> list[dict[str, Any]]:
     """Greedy maximum-coverage location-allocation over buildable underserved sites.
 
     Rejects candidates violating slope/oued constraints (see docs/research/mountain-site-suitability.md),
     then ranks viable candidates by newly covered population weighted by terrain & road suitability.
+    In winter mode, shrinks effective walking catchment radius (~0.73x) and boosts weight (1.35x)
+    for snow-risk douars so site placement responds to High Atlas winter isolation.
     """
     if k <= 0 or not underserved_settlements:
         return []
     if coverage_radius_km <= 0:
         raise ValueError("coverage_radius_km must be positive")
+    if season not in VALID_SEASONS:
+        raise ValueError(f"season must be one of {VALID_SEASONS}")
+
+    effective_radius_km = (
+        coverage_radius_km * (1.35 / WINTER_TERRAIN_FACTOR)
+        if season == "winter"
+        else coverage_radius_km
+    )
 
     uncovered_indices = set(range(len(underserved_settlements)))
     buildable_indices = {
@@ -185,13 +198,22 @@ def select_optimal_sites(
                     float(underserved_settlements[other_idx]["lat"]),
                     float(underserved_settlements[other_idx]["lon"]),
                 )
-                <= coverage_radius_km
+                <= effective_radius_km
             ]
             pop = sum(int(underserved_settlements[i].get("population", 1)) for i in covered_now)
             if pop <= 0:
                 continue
+            weighted_pop = sum(
+                int(underserved_settlements[i].get("population", 1))
+                * (
+                    WINTER_SNOW_MULTIPLIER
+                    if (season == "winter" and underserved_settlements[i].get("winter_snow_risk"))
+                    else 1.0
+                )
+                for i in covered_now
+            )
             suitability = _suitability_multiplier(cand, max_slope_deg=max_slope_deg)
-            weighted_score = pop * suitability
+            weighted_score = weighted_pop * suitability
             if weighted_score > best_score:
                 best_score = weighted_score
                 best_pop = pop
@@ -209,9 +231,10 @@ def select_optimal_sites(
             "lon": float(chosen["lon"]),
             "covered_population": best_pop,
             "suitability_score": round(best_score, 2),
+            "effective_radius_km": round(effective_radius_km, 2),
             "covered_ids": [underserved_settlements[i].get("id") for i in best_covered],
         }
-        for key in ("slope_deg", "elevation_m", "unmapped_in_osm"):
+        for key in ("slope_deg", "elevation_m", "road_distance_km", "unmapped_in_osm", "winter_snow_risk"):
             if key in chosen and chosen[key] is not None:
                 site[key] = chosen[key]
         selected.append(site)

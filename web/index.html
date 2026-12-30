@@ -412,11 +412,16 @@
         if (props.elevation_m !== undefined && props.elevation_m !== null) {
           addLine(`Elevation: ${Math.round(Number(props.elevation_m))} m`);
         }
+        if (props.road_distance_km !== undefined && props.road_distance_km !== null) {
+          addLine(`Nearest road/pista: ${Number(props.road_distance_km).toFixed(2)} km`);
+        }
         if (props.covered_population !== undefined && props.covered_population !== null) {
           addLine(`Estimated reach: ~${Number(props.covered_population).toLocaleString()} people`);
         }
         if (props.teachers_needed !== undefined && props.teachers_needed !== null) {
-          addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} classroom(s)`);
+          const sat = Number(props.satellite_classrooms_needed || 0);
+          const satNote = sat > 0 ? ` + ${sat} satellite(s)` : "";
+          addLine(`Est. staffing: ${props.teachers_needed} teacher(s), ${props.classrooms_needed} core classroom(s)${satNote}`);
         }
         if (props.nurses_needed !== undefined && props.nurses_needed !== null) {
           addLine(`Est. staffing: ${props.nurses_needed} nurse(s), ${props.doctors_needed || 0} doctor(s)`);
