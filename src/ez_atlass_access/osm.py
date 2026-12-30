@@ -1,6 +1,7 @@
 """OpenStreetMap Overpass ingestion for Moroccan rural accessibility."""
 
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -151,24 +152,33 @@ def normalize_osm_elements(raw_payload: dict[str, Any]) -> dict[str, Any]:
 OVERPASS_FALLBACK_URLS = (
     OVERPASS_API_URL,
     "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
 )
 
 
-def default_overpass_transport(query: str, timeout: int = 60) -> dict[str, Any]:
-    """Send an Overpass QL query to public Overpass mirrors and return parsed JSON."""
+def default_overpass_transport(
+    query: str,
+    timeout: int = 90,
+    max_rounds: int = 2,
+    retry_delay_s: float = 3.0,
+) -> dict[str, Any]:
+    """Send an Overpass QL query to public Overpass mirrors with retry and fallback."""
     data = urlencode({"data": query}).encode("utf-8")
     last_exc: Exception | None = None
-    for endpoint in OVERPASS_FALLBACK_URLS:
-        request = Request(
-            endpoint,
-            data=data,
-            headers={"User-Agent": "ez-atlass-access/0.1.0"},
-        )
-        try:
-            with urlopen(request, timeout=timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except (URLError, TimeoutError, OSError) as exc:
-            last_exc = exc
+    for round_idx in range(max_rounds):
+        for endpoint in OVERPASS_FALLBACK_URLS:
+            request = Request(
+                endpoint,
+                data=data,
+                headers={"User-Agent": "ez-atlass-access/0.3.0"},
+            )
+            try:
+                with urlopen(request, timeout=timeout) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except (URLError, TimeoutError, OSError) as exc:
+                last_exc = exc
+        if round_idx + 1 < max_rounds and retry_delay_s > 0:
+            time.sleep(retry_delay_s)
     assert last_exc is not None
     raise last_exc
 
